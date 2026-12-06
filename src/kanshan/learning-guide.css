@@ -1,0 +1,208 @@
+/* 书房导览: a non-blocking spotlight cutout and paper card inside .ks-reader. */
+.ks-guide-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+}
+.ks-guide-layer[hidden] { display: none; }
+
+.ks-guide-spotlight {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-radius: 12px;
+  border: 2px solid #2b6cb0;
+  box-shadow: 0 0 0 3px #ffffffcf, 0 0 0 9999px #101b2b59;
+  pointer-events: none;
+}
+.ks-reader[data-theme="night"] .ks-guide-spotlight {
+  border-color: #7cc0ff;
+  box-shadow: 0 0 0 3px #233349cc, 0 0 0 9999px #070d1778;
+}
+
+.ks-reader .ks-guide-card {
+  position: fixed;
+  z-index: 29;
+  width: min(332px, calc(100vw - 24px));
+  padding: 13px 15px 12px;
+  border: 1px solid #b6cae0;
+  border-radius: 14px;
+  background: linear-gradient(175deg, #fffdf8 0%, #f3f8fe 100%);
+  color: #243852;
+  box-shadow: 0 16px 36px -10px #1528424d, 0 2px 8px #1528421f;
+  pointer-events: auto;
+  font: 13.5px/1.58 var(--ui);
+}
+.ks-reader[data-theme="night"] .ks-guide-card {
+  border-color: #4a5d78;
+  background: linear-gradient(175deg, #273449 0%, #1e293b 100%);
+  color: #ebf1fa;
+  box-shadow: 0 18px 38px -8px #050a1299, 0 2px 8px #050a1266;
+}
+
+.ks-guide-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.ks-guide-avatar {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: #e5effb;
+  object-fit: contain;
+}
+.ks-reader[data-theme="night"] .ks-guide-avatar { background: #33455e; }
+
+.ks-guide-step-badge {
+  font-size: 12px;
+  font-weight: 650;
+  color: #3f628d;
+  letter-spacing: .02em;
+}
+.ks-reader[data-theme="night"] .ks-guide-step-badge { color: #9ec5ef; }
+
+.ks-reader button.ks-guide-skip {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: #5b708b;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ks-reader[data-theme="night"] button.ks-guide-skip { color: #b5c4d8; }
+
+.ks-guide-title {
+  margin: 0 0 5px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #1a3250;
+}
+.ks-reader[data-theme="night"] .ks-guide-title { color: #f6f9fe; }
+
+.ks-guide-body {
+  margin: 0 0 12px;
+  color: #334965;
+  font-size: 13.5px;
+  line-height: 1.58;
+}
+.ks-reader[data-theme="night"] .ks-guide-body { color: #d5e0ee; }
+.ks-guide-body b { color: #1a4b8c; font-weight: 650; }
+.ks-reader[data-theme="night"] .ks-guide-body b { color: #94cbff; }
+.ks-guide-body kbd {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 1px;
+  border: 1px solid #c3d2e3;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #fff;
+  color: #263e5c;
+  font: 600 11.5px/1.45 var(--ui);
+}
+.ks-reader[data-theme="night"] .ks-guide-body kbd {
+  border-color: #536884;
+  background: #182231;
+  color: #e4edf8;
+}
+
+.ks-guide-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ks-guide-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ks-reader button.ks-guide-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: #c4d4e6;
+  transition: width .18s ease, background-color .18s ease;
+}
+.ks-reader button.ks-guide-dot[aria-current="step"] {
+  width: 18px;
+  background: #2463eb;
+}
+.ks-reader[data-theme="night"] button.ks-guide-dot { background: #4c607b; }
+.ks-reader[data-theme="night"] button.ks-guide-dot[aria-current="step"] { background: #6cb4ff; }
+
+.ks-guide-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.ks-reader button.ks-guide-prev {
+  min-height: 31px;
+  padding: 0 10px;
+  border: 1px solid #c5d4e5;
+  border-radius: 8px;
+  color: #36506f;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ks-reader[data-theme="night"] button.ks-guide-prev {
+  border-color: #516580;
+  color: #d7e3f3;
+}
+.ks-reader button.ks-guide-next {
+  min-height: 31px;
+  padding: 0 13px;
+  border: 1px solid #1e56a0;
+  border-radius: 8px;
+  background: #2260b4;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.ks-reader button.ks-guide-next:hover:enabled {
+  background: #1a4d94;
+  color: #fff;
+}
+.ks-reader[data-theme="night"] button.ks-guide-next {
+  border-color: #6ab0ff;
+  background: #3b82f6;
+  color: #fff;
+}
+.ks-reader[data-theme="night"] button.ks-guide-next:hover:enabled {
+  background: #2563eb;
+  color: #fff;
+}
+
+/* Top-bar replay trigger inside .ks-style-tools */
+@media (max-width: 620px) {
+  .ks-reader .ks-guide-trigger span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .ks-reader .ks-style-tools > .ks-guide-trigger {
+    padding-inline: 6px;
+    min-width: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ks-guide-spotlight {
+    transition: left .24s cubic-bezier(.22, .8, .28, 1),
+                top .24s cubic-bezier(.22, .8, .28, 1),
+                width .24s cubic-bezier(.22, .8, .28, 1),
+                height .24s cubic-bezier(.22, .8, .28, 1);
+  }
+}

@@ -219,7 +219,8 @@
   // deadline even when the bubble only started part-way through it.
   function syncClock() {
     stopClock();
-    if (!reading || notified || document.hidden || !panel.hidden || contentsOpen || agentOpen || pet.hasAttribute('data-resting')) {
+    if (!reading || notified || document.hidden || !panel.hidden || contentsOpen || agentOpen ||
+        pet.hasAttribute('data-resting') || reader.hasAttribute('data-tour-open')) {
       settleBubble();
       return;
     }
@@ -378,6 +379,10 @@
   pet.addEventListener('ks:agent-panel', event => {
     agentOpen = event.detail.open;
     if (agentOpen) { endBreak(); hideBubble(); }
+    syncClock();
+  });
+  reader.addEventListener('ks:tour', event => {
+    if (event.detail?.open) { endBreak(); hideBubble(); }
     syncClock();
   });
   find('box').addEventListener('click', () => {

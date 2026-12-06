@@ -172,7 +172,8 @@
     panel.hidden = !s || s.view !== 'chat' || contentsOpen || !menu.hidden;
     const interrupted = s?.record.attempted && !s.pending && !s.record.history.length;
     invite.hidden = !s || s.view !== 'invite' || (!s.record.invite && !interrupted) ||
-      contentsOpen || !menu.hidden || !reminder.hidden || pet.dataset.roaming === 'errand';
+      contentsOpen || !menu.hidden || !reminder.hidden || pet.dataset.roaming === 'errand' ||
+      reader.hasAttribute('data-tour-open');
     if (!invite.hidden) {
       get('prompt').textContent = s.record.invite || '这次没能生成阅读问题。';
       get('answer').lastElementChild.textContent = s.record.invite ? '回答他' : '查看';
@@ -194,6 +195,7 @@
   for (const el of [menu, reminder]) visibility.observe(el, {attributes: true, attributeFilter: ['hidden']});
   // While he runs to the capsule machine or the blind box, his question waits.
   visibility.observe(pet, {attributes: true, attributeFilter: ['data-roaming']});
+  visibility.observe(reader, {attributes: true, attributeFilter: ['data-tour-open']});
   window.addEventListener('resize', place);
   window.visualViewport?.addEventListener('resize', place);
   window.visualViewport?.addEventListener('scroll', place);
