@@ -1,5 +1,5 @@
 {
-  "name": "reading-assistant",
+  "name": "kanshan-reading-room",
   "private": true,
   "description": "看山书房 · 知乎长文沉浸伴读: a Zhihu-style long-read reader with Liu Kanshan as a reading companion. The site has no build step; this file only pins the test tooling.",
   "license": "MIT",

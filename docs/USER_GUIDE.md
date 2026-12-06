@@ -2,7 +2,7 @@
 
 > 这里是每个功能的完整用法。项目介绍、演示动图和技术架构见 [README](../README.md)。
 
-**[下载离线包 · Reading-Assistant.zip](https://github.com/DumanHaoqian/Reading-Assistant/releases/latest/download/Reading-Assistant.zip)**　·　[查看版本记录](https://github.com/DumanHaoqian/Reading-Assistant/releases)
+**[下载离线包 · Reading-Assistant.zip](https://github.com/DumanHaoqian/kanshan-reading-room/releases/latest/download/Reading-Assistant.zip)**　·　[查看版本记录](https://github.com/DumanHaoqian/kanshan-reading-room/releases)
 
 ## 第一次使用
 
@@ -126,11 +126,11 @@ Agent 指令位于 [kanshan_agent.md](../scripts/kanshan_agent.md)。项目包�
 
 ## 从源码运行或部署
 
-负责改代码的队友可克隆仓库，也可以从 GitHub 下载源码 ZIP 并解压。[下载 main 源码](https://github.com/DumanHaoqian/Reading-Assistant/archive/refs/heads/main.zip)
+负责改代码的队友可克隆仓库，也可以从 GitHub 下载源码 ZIP 并解压。[下载 main 源码](https://github.com/DumanHaoqian/kanshan-reading-room/archive/refs/heads/main.zip)
 
 ```sh
-git clone https://github.com/DumanHaoqian/Reading-Assistant.git
-cd Reading-Assistant
+git clone https://github.com/DumanHaoqian/kanshan-reading-room.git
+cd kanshan-reading-room
 ```
 
 直接打开仓库根目录的 `index.html` 就能预览修改。若需要固定的本地网址，在包含 `index.html` 的目录运行以下一条命令（需要 Python 3）。
@@ -148,7 +148,7 @@ cd Reading-Assistant
 
 | 方式 | 操作 | 结果 |
 | --- | --- | --- |
-| GitHub 一键打包 | 打开 [Package demo](https://github.com/DumanHaoqian/Reading-Assistant/actions/workflows/package.yml)，点 **Run workflow**，选分支并运行（需要仓库写权限） | 任务成功后，从本次运行的 **Artifacts** 下载 `Reading-Assistant.zip` |
+| GitHub 一键打包 | 打开 [Package demo](https://github.com/DumanHaoqian/kanshan-reading-room/actions/workflows/package.yml)，点 **Run workflow**，选分支并运行（需要仓库写权限） | 任务成功后，从本次运行的 **Artifacts** 下载 `Reading-Assistant.zip` |
 | 本地打包 | 在**源码仓库根目录**运行 `python3 scripts/package-demo.py`。Windows 可用 `py -3 scripts/package-demo.py` 或 `python scripts/package-demo.py` | 得到 `dist/Reading-Assistant.zip`，可直接发给队友；只用 Python 3 标准库 |
 | 发布给全队 | 先推送代码，再用 `git tag -a <新版本号> -m "发布离线包"` 和 `git push origin <新版本号>` 发布。把两处 `<新版本号>` 换成同一个以 `v` 开头、尚未使用的版本号 | GitHub 自动打包，在 Windows、macOS、Linux 检查安装，然后创建 Release；页首下载链接会指向新版本 |
 
