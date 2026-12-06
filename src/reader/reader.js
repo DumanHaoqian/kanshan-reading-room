@@ -943,7 +943,8 @@
     if (!contents.hidden && !contents.contains(event.target) && !contentsToggle.contains(event.target)) setContents(false);
   });
   reader.addEventListener('focusin', event => {
-    if (!contents.hidden && !contents.contains(event.target) && event.target !== contentsToggle) setContents(false, false);
+    // Safari moves focus to the reader, not to a tapped entry: that is not leaving the contents.
+    if (!contents.hidden && !contents.contains(event.target) && event.target !== contentsToggle && !event.target.contains(contents)) setContents(false, false);
   });
   reader.addEventListener('cancel', event => {
     if (!contents.hidden) {

@@ -697,6 +697,12 @@ test('real touch drags move vertically without opening, scrolling or turning a p
     await stroke(sourcePet, {x: 230, y: 490}, true);
     expectNear(await center(sourcePet), {x: 110, y: 265}, 5);
     await sourcePet.tap();
+    // The footer settles once the corner has measured room for the box beside the machine.
+    await page.waitForFunction(() => new Promise(done => {
+      const at = () => document.querySelector('.ks-reader .ks-pet-button').getBoundingClientRect().left;
+      const before = at();
+      setTimeout(() => done(window.KanshanBoxStand?.shown !== undefined && at() === before), 400);
+    }));
     const counter = await page.locator('.ks-counter').textContent();
     await stroke(bookPet, {x: 90, y: 115});
     expectNear(await center(bookPet), {x: 90, y: 115}, 5);

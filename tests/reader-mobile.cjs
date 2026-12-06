@@ -104,7 +104,7 @@ test('upright: the reader fits, with the record player in the top bar and the co
   } finally { await page.context().close(); }
 });
 
-test('on its side: the book keeps the screen, the machine shrinks, and the box waits in Kanshan\'s menu', async () => {
+test('on its side: the book keeps the screen, the machine shrinks, and the box stands clear of the controls', async () => {
   const page = await phone(`index.html?sample=${HERE}`, SIDEWAYS, SAVED);
   try {
     await openReader(page);
@@ -112,7 +112,12 @@ test('on its side: the book keeps the screen, the machine shrinks, and the box w
     const book = await page.locator('.ks-reader .ks-volume').boundingBox();
     const machine = await page.locator('.ks-gacha-machine').boundingBox();
     assert.ok(machine && machine.width <= 80, 'the capsule machine takes its phone size');
-    assert.equal(await page.evaluate(() => window.KanshanBoxStand.shown), false, 'the box leaves the corner');
+    // A phone on its side has room for the box beside the machine, clear of the book and the footer's buttons.
+    await page.waitForFunction(() => window.KanshanBoxStand.shown);
+    const stand = await page.locator('.ks-bb-stand').boundingBox();
+    assert.ok(!overlap(book, stand), 'the box is not on the book');
+    for (const control of await page.locator('.ks-reader .ks-footer > :is(.ks-modes, .ks-font)').all())
+      assert.ok(!overlap(stand, await control.boundingBox()), 'the box is clear of the footer buttons');
     assert.ok(!overlap(book, await page.locator('.ks-vinyl-mini').boundingBox()), 'the record player is not on the book');
     assert.deepEqual(await outside(page, '.ks-reader .ks-tools *, .ks-reader .ks-footer button'), []);
     assert.ok(book.height >= 180, `the book keeps its height (${book.height}px)`);

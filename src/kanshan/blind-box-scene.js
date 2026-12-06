@@ -15,7 +15,7 @@
   if (!reader || !footer) return;
   const corner = window.KanshanCorner;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  // Narrow pages, and phones on their side, keep the book clear: the box opens from Kanshan's menu.
+  // The machine takes its phone size on narrow pages and phones on their side; the box follows it.
   const narrow = matchMedia('(max-width: 700px), (max-height: 480px)');
 
   // Box geometry in corner units (one unit is one Kanshan wide at the machine).
@@ -262,29 +262,56 @@
   // when he is drawn larger than the corner, so his paw always fits the bow.
   function layout() {
     if (!built) return;
-    const shown = !narrow.matches && !corner.root.hidden;
+    // Wherever the machine stands (a large docked Kanshan can push it off a phone's footer).
+    let shown = !corner.root.hidden && corner.root.getClientRects().length > 0, room = 0, rect = null;
+    if (shown) {
+      scale = Math.min(2, Math.max(.8, corner.petSize() / corner.unit));
+      stand.scale.setScalar(scale);
+      // The machine's right side, where the stand sits back from the front.
+      const machineRight = .33 + .23 * (depth + .46) / .62;
+      stand.position.set(machineRight + .02 + (BASE_R + .014) * scale, 0, depth);
+      stand.updateMatrixWorld(true);
+      // Only the solid parts: the hidden glow, rays, stars and card would stretch it.
+      const bounds = new T.Box3();
+      for (const part of solids) bounds.union(new T.Box3().setFromObject(part));
+      const points = [];
+      for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z])
+        points.push(corner.toStage(new T.Vector3(x, y, z)));
+      const left = Math.min(...points.map(p => p.x)), right = Math.max(...points.map(p => p.x));
+      const top = Math.min(...points.map(p => p.y)), bottom = Math.max(...points.map(p => p.y));
+      rect = { left: left + 'px', top: top + 'px', width: right - left + 'px', height: bottom - top + 'px' };
+      room = Math.round(corner.root.offsetLeft + right + (narrow.matches ? 4 : 10));
+    }
+    if (shown) {
+      button.hidden = false;
+      Object.assign(button.style, rect);
+      footer.style.setProperty('--ks-corner-room', room + 'px');
+      // On a phone the box shares the bottom row with the reading controls. It
+      // stands only where they still fit beside it; otherwise it opens from the menu.
+      if (narrow.matches && !rowFits()) shown = false;
+    }
     stand.visible = shown;
     button.hidden = !shown;
+    footer.dataset.box = shown ? 'shown' : 'none';
     // No box: room for the machine alone, as gashapon.css leaves it.
     if (!shown) { footer.style.setProperty('--ks-corner-room', 'calc(clamp(56px, var(--ks-book-pet-size, 76px), 114px) * 1.25)'); return; }
-    scale = Math.min(2, Math.max(.8, corner.petSize() / corner.unit));
-    stand.scale.setScalar(scale);
-    // The machine's right side, where the stand sits back from the front.
-    const machineRight = .33 + .23 * (depth + .46) / .62;
-    stand.position.set(machineRight + .02 + (BASE_R + .014) * scale, 0, depth);
-    stand.updateMatrixWorld(true);
-    // Only the solid parts: the hidden glow, rays, stars and card would stretch it.
-    const bounds = new T.Box3();
-    for (const part of solids) bounds.union(new T.Box3().setFromObject(part));
-    const points = [];
-    for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z])
-      points.push(corner.toStage(new T.Vector3(x, y, z)));
-    const left = Math.min(...points.map(p => p.x)), right = Math.max(...points.map(p => p.x));
-    const top = Math.min(...points.map(p => p.y)), bottom = Math.max(...points.map(p => p.y));
-    Object.assign(button.style, { left: left + 'px', top: top + 'px', width: right - left + 'px', height: bottom - top + 'px' });
-    footer.style.setProperty('--ks-corner-room', Math.round(corner.root.offsetLeft + right + 10) + 'px');
     corner.wake(200);
   }
+  // The buttons beside the corner keep their width (the page slider is what
+  // gives way), so they fit inside the footer's padding or they do not.
+  function rowFits() {
+    const style = getComputedStyle(footer), outer = footer.getBoundingClientRect();
+    const from = outer.left + (parseFloat(style.paddingLeft) || 0) - .5, to = outer.right - (parseFloat(style.paddingRight) || 0) + .5;
+    return [...footer.querySelectorAll(':scope > :is(.ks-modes, .ks-font)')].every(element => {
+      if (!element.getClientRects().length) return true;
+      const box = element.getBoundingClientRect();
+      return box.left >= from && box.right <= to;
+    });
+  }
+  // Sentence controls come and go with the reading mode, and change that row.
+  let relayout = 0;
+  const rowWatch = new ResizeObserver(() => { cancelAnimationFrame(relayout); relayout = requestAnimationFrame(layout); });
+  for (const element of footer.querySelectorAll(':scope > :is(.ks-modes, .ks-font)')) rowWatch.observe(element);
   narrow.addEventListener('change', () => { if (built) layout(); });
 
   // ---- Small moves ---------------------------------------------------------------

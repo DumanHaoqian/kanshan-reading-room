@@ -434,9 +434,14 @@
       else backToMenu();
     }
   });
+  // Safari does not focus a tapped button: focus falls back to the reader around
+  // it. That focusin is not leaving the menu; closing on it would hide the item
+  // before its click arrives, so only the first (already focused) item worked.
   for (const eventName of ['pointerdown', 'focusin']) {
     reader.addEventListener(eventName, event => {
-      if (!panel.hidden && !pet.contains(event.target)) setPanel(false, false);
+      if (panel.hidden || pet.contains(event.target)) return;
+      if (eventName === 'focusin' && event.target.contains(pet)) return;
+      setPanel(false, false);
     });
   }
 

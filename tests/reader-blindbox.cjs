@@ -177,10 +177,26 @@ test('the box stands in Kanshan\'s corner beside the capsule machine, clear of t
     assert.match(await page.locator('.ks-bb-stand').getAttribute('aria-label'), /阅读盲盒/);
     // It packs itself once something is saved, and says so.
     await page.waitForFunction(() => /挑好了/.test(document.querySelector('.ks-bb-stand').getAttribute('aria-label')));
-    // A narrow window keeps just the capsule machine.
-    await page.setViewportSize({width:640, height:820});
-    await page.waitForFunction(() => !window.KanshanBoxStand.shown);
-    assert.equal(await page.locator('.ks-bb-stand').isHidden(), true);
+    // A phone keeps the box beside the machine while the footer's buttons still
+    // fit beside it; where they would not, the box opens from Kanshan's menu.
+    const clear = () => page.evaluate(() => {
+      const stand = document.querySelector('.ks-bb-stand').getBoundingClientRect();
+      const controls = [...document.querySelectorAll('.ks-reader .ks-footer > :is(.ks-modes, .ks-font)')]
+        .filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect());
+      return {stand: [stand.left, stand.top, stand.right, stand.bottom], width: innerWidth,
+        clear: controls.every(c => c.left >= stand.right || c.bottom <= stand.top || c.top >= stand.bottom),
+        inside: controls.every(c => c.right <= innerWidth)};
+    });
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({width, height:820});
+      await page.waitForTimeout(400);
+      const shown = await page.evaluate(() => window.KanshanBoxStand.shown);
+      if (width === 390) assert.equal(shown, true, 'a 390px phone has room for the box');
+      const where = await clear();
+      assert.ok(where.inside, `the buttons stay inside the window: ${JSON.stringify(where)}`);
+      if (shown) assert.ok(where.clear, `the box stays clear of the buttons: ${JSON.stringify(where)}`);
+      else assert.equal(await page.locator('.ks-bb-stand').isHidden(), true);
+    }
     assert.deepEqual(page.errors, []);
   } finally { await page.context().close(); }
 });

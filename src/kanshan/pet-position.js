@@ -88,10 +88,10 @@
     // different button. Consume that touch's duplicate before it reaches either.
     document.addEventListener('click', event => {
       if (!activatedTouch || !event.isTrusted || !event.detail) return;
-      const sameTouch = event.pointerType
-        ? event.pointerType === 'touch' && event.pointerId === activatedTouch.pointerId
-        : Math.abs(event.timeStamp - activatedTouch.timeStamp) < 800 &&
-          Math.hypot(event.clientX - activatedTouch.clientX, event.clientY - activatedTouch.clientY) < 3;
+      // WebKit may report the touch's click as a mouse click: match it by time and place too.
+      const sameTouch = event.pointerType === 'touch' && event.pointerId === activatedTouch.pointerId ||
+        Math.abs(event.timeStamp - activatedTouch.timeStamp) < 800 &&
+        Math.hypot(event.clientX - activatedTouch.clientX, event.clientY - activatedTouch.clientY) < 3;
       if (sameTouch) {
         activatedTouch = null;
         event.preventDefault();
