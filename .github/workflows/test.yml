@@ -22,8 +22,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      # Standard library only: no install step. Network calls to Poe, Zhihu and
-      # Doubao are replaced by local fakes inside the tests.
+      # The reading service is standard library only. The offline build scripts it
+      # ships data from (word weights, Zhihu import) need jieba and bs4 for their tests.
+      # Network calls to Poe, Zhihu and Doubao are replaced by local fakes inside the tests.
+      - name: Build-script dependencies
+        run: python -m pip install jieba==0.42.1 beautifulsoup4==4.12.3 requests
       - name: Unit and endpoint tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
