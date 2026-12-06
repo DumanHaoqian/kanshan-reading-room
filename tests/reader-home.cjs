@@ -44,3 +44,45 @@ test('long reads come first, then medium, then short, and each visit deals a new
   assert.deepEqual(first.map(card => card.id).sort(), second.map(card => card.id).sort(), 'the same posts');
   assert.notDeepEqual(first.map(card => card.id), second.map(card => card.id), 'in a different order');
 });
+
+test('Kanshan stands in the corner; a tap opens his guide to the reading mode, which ends on the post in view', async () => {
+  const page = await browser.newPage({viewport:{width:1280, height:800}});
+  try {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(home);
+    await page.locator('.feed-card').first().waitFor();
+    const pet = page.getByRole('button', {name:'刘看山：怎么进入阅读模式'});
+    assert.match(await pet.locator('img').getAttribute('src'), /official-idle-poster\.webp$/, 'the corner shows Kanshan himself');
+    const guide = page.getByRole('dialog', {name:/我来带路/});
+    assert.ok(await guide.isHidden());
+    await pet.click();
+    await guide.waitFor();
+    assert.equal(await pet.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(await guide.locator('.home-guide-steps b').allTextContents(), ['点开文章', '点「陪读」', '翻开书本']);
+    const go = guide.getByRole('link', {name:'带我读这篇'});
+    assert.ok(await go.evaluate(el => el === document.activeElement), 'focus moves into the guide');
+    const href = await go.getAttribute('href');
+    const id = new URLSearchParams(href.split('?')[1]).get('sample');
+    assert.match(href, /^index\.html\?sample=.+&reader=1$/);
+    const title = await page.locator(`.feed-card[data-sample-id="${id}"] h2`).first().textContent();
+    assert.equal(await guide.locator('.home-guide-pick strong').textContent(), title, 'the guide names the post it opens');
+    const [bubble, him] = [await guide.boundingBox(), await pet.boundingBox()];
+    assert.ok(bubble.y + bubble.height <= him.y && bubble.x + bubble.width <= 1280, 'the bubble sits above him, inside the window');
+    await page.keyboard.press('Escape');
+    await guide.waitFor({state:'hidden'});
+    assert.ok(await pet.evaluate(el => el === document.activeElement), 'Escape returns focus to him');
+    await pet.click();
+    await guide.waitFor();
+    await page.mouse.click(640, 30); // an empty spot in the top bar
+    await guide.waitFor({state:'hidden'});
+    assert.equal(await pet.getAttribute('aria-expanded'), 'false');
+    await pet.click();
+    await guide.getByRole('button', {name:'知道了'}).click();
+    await guide.waitFor({state:'hidden'});
+    await pet.click();
+    await go.click();
+    await page.waitForURL(url => url.pathname.endsWith('/index.html') && url.searchParams.get('reader') === '1', {waitUntil:'commit'});
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});

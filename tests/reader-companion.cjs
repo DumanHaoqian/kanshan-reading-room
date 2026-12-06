@@ -260,7 +260,7 @@ test('appearance changes update the actual artwork, menu preview and already-ope
     await page.waitForFunction(() => document.querySelector('.ks-pet-appearance output').textContent === '150%' &&
       document.querySelector('.ks-pet-mirror').getAttribute('aria-pressed') === 'true');
     near((await preview.boundingBox()).width, original.width);
-    if (entry.protocol !== 'file:') await feed.locator('.home-pet img[src="assets/companion.png"]').waitFor({state: 'attached'});
+    if (entry.protocol !== 'file:') await feed.locator('.home-pet img[src="assets/kanshan/official-idle-poster.webp"]').waitFor({state: 'attached'});
   } finally { await context.close(); }
 });
 

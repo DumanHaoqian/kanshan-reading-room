@@ -6,14 +6,14 @@
   <title>首页 - 沙盒知乎</title>
   <link rel="icon" type="image/webp" href="assets/kanshan/official-idle-poster.webp">
   <link rel="stylesheet" href="src/site/page.css?v=8109019f">
-  <link rel="stylesheet" href="src/site/home.css?v=10a52d75">
+  <link rel="stylesheet" href="src/site/home.css?v=a444b07c">
   <link rel="stylesheet" href="assets/math/math.css?v=caff9dd5">
   <link rel="stylesheet" href="src/site/zhihu-account.css?v=3749cc49">
   <script defer src="data/feed-data.js?v=38971d13"></script>
   <script defer src="assets/math/katex.min.js?v=fa140498"></script>
   <script defer src="src/reader/rich-body.js?v=3be929c0"></script>
   <script defer src="src/kanshan/pet-appearance.js?v=cc1c489f"></script>
-  <script defer src="src/site/home.js?v=997020f5"></script>
+  <script defer src="src/site/home.js?v=9368d89c"></script>
   <script defer src="data/reading-articles.js?v=3e664a34"></script>
   <script defer src="src/site/zhihu-account.js?v=cd483e31"></script>
 </head>
@@ -49,7 +49,19 @@
     <div class="panel service-links"><a href="https://www.zhihu.com/consult">付费咨询</a><a href="https://www.zhihu.com/education">知乎知学堂</a></div>
   </aside>
 </main>
-<a class="home-pet" href="index.html?sample=d-opsd&amp;reader=1" title="进入看山书房" aria-label="进入看山书房"><img src="assets/companion.png" alt=""></a>
+<button type="button" class="home-pet" aria-haspopup="dialog" aria-expanded="false" aria-controls="home-guide" title="刘看山：怎么进入阅读模式" aria-label="刘看山：怎么进入阅读模式"><img src="assets/kanshan/official-idle-poster.webp" alt=""></button>
+<section class="home-guide" id="home-guide" role="dialog" aria-labelledby="home-guide-title" hidden>
+  <button type="button" class="home-guide-close" aria-label="关闭指引">×</button>
+  <p class="home-guide-who">刘看山</p>
+  <h2 id="home-guide-title">想安心读完一篇长文？我来带路。</h2>
+  <ol class="home-guide-steps">
+    <li><b>点开文章</b><span>在推荐里点任意一篇的标题，进入文章页。</span></li>
+    <li><b>点「陪读」</b><span>文章页右下角那个画着我的按钮，就是阅读模式的入口。</span></li>
+    <li><b>翻开书本</b><span>长文排成双页书：逐句读、收藏金句，读到哪儿都能问我。</span></li>
+  </ol>
+  <p class="home-guide-pick">先试试这篇：<strong></strong></p>
+  <div class="home-guide-actions"><a class="home-guide-go" href="index.html?sample=d-opsd&amp;reader=1">带我读这篇</a><button type="button" class="home-guide-ok">知道了</button></div>
+</section>
 <output role="status" class="home-status" id="home-status"></output>
 <dialog id="share-dialog"><form method="dialog"><label for="share-url">分享链接</label><input id="share-url" type="url" readonly><button>关闭</button></form></dialog>
 </body>

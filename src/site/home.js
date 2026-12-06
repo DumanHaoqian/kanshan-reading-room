@@ -69,14 +69,14 @@
   const status = document.getElementById('home-status');
   const pet = document.querySelector('.home-pet');
   const petIcon = pet.querySelector('img');
-  const nativeIcon = petIcon.getAttribute('src');
+  const guide = document.getElementById('home-guide');
+  const guideGo = guide.querySelector('.home-guide-go');
   function renderPetAppearance() {
     const { size, mirrored, outfit, poster, defaults } = window.KanshanAppearance;
-    // The feed keeps its own small icon until the reader changes Kanshan's look.
+    // Kanshan stands in the corner as the reader dressed him; only a changed size scales him.
     const customized = size !== defaults.size || mirrored !== defaults.mirrored || outfit !== 'original';
     pet.classList.toggle('customized', customized);
-    const src = customized ? poster : nativeIcon;
-    if (petIcon.getAttribute('src') !== src) petIcon.setAttribute('src', src);
+    if (petIcon.getAttribute('src') !== poster) petIcon.setAttribute('src', poster);
   }
   renderPetAppearance();
   document.addEventListener('ks:appearance', renderPetAppearance);
@@ -282,20 +282,43 @@
       if (visible > best) { current = node; best = visible; }
     }
     pet.hidden = !current;
-    if (current) {
-      pet.classList.toggle('reading-card',current.classList.contains('expanded'));
-      pet.href = 'index.html?sample='+encodeURIComponent(current.dataset.sampleId)+'&reader=1';
-      pet.title = '陪读 · ' + current.querySelector('h2').textContent;
-      pet.setAttribute('aria-label',pet.title);
-    }
+    if (!current) return setGuide(false, false);
+    pet.classList.toggle('reading-card',current.classList.contains('expanded'));
+    // His guide ends on the post the reader is looking at.
+    guideGo.href = 'index.html?sample='+encodeURIComponent(current.dataset.sampleId)+'&reader=1';
+    guide.querySelector('.home-guide-pick strong').textContent = current.querySelector('h2').textContent;
+    placeGuide();
   }
+  // Kanshan's guide: a bubble above him on how to reach the reading mode.
+  function placeGuide() {
+    if (guide.hidden) return;
+    const box = pet.getBoundingClientRect();
+    guide.style.bottom = Math.max(8, innerHeight - box.top + 10) + 'px';
+    guide.style.right = Math.max(8, innerWidth - box.right) + 'px';
+    guide.style.setProperty('--tail', Math.max(18, Math.min(guide.offsetWidth - 18, box.width / 2)) + 'px');
+  }
+  function setGuide(open, focus = true) {
+    if (guide.hidden === !open) return;
+    guide.hidden = !open;
+    pet.setAttribute('aria-expanded', String(open));
+    if (open) {
+      updatePet();
+      if (focus) guideGo.focus({preventScroll: true});
+    } else if (focus) pet.focus({preventScroll: true});
+  }
+  pet.addEventListener('click', () => setGuide(guide.hidden));
+  guide.querySelector('.home-guide-close').addEventListener('click', () => setGuide(false));
+  guide.querySelector('.home-guide-ok').addEventListener('click', () => setGuide(false));
+  guide.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); setGuide(false); } });
+  document.addEventListener('pointerdown', event => {
+    if (!guide.hidden && !guide.contains(event.target) && !pet.contains(event.target)) setGuide(false, false);
+  });
   let petFrame;
   function schedulePet() {
     if (!petFrame) petFrame = requestAnimationFrame(() => {petFrame = 0;updatePet();});
   }
   window.addEventListener('scroll',schedulePet,{passive:true});
   window.addEventListener('resize',schedulePet);
-  pet.addEventListener('click',updatePet);
 
   function render(query) {
     const needle = query.toLocaleLowerCase();
