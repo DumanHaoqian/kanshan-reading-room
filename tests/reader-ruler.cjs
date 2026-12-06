@@ -20,10 +20,24 @@ async function openArticle(page, sample = article) {
 }
 
 // 阅读尺 is one of four exclusive page styles; any other style turns it off.
-async function rulerOn(page) { await page.locator('.ks-ruler-toggle').click(); }
+// Turning the ruler on reflows the page; wait until fonts and layout settle so
+// word positions measured next are where a click will land.
+async function rulerOn(page) {
+  await page.locator('.ks-ruler-toggle').click();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
 async function style(page, name) { await page.locator('.ks-style-switch').getByRole('button', {name, exact: true}).click(); }
 function rulerSentence(page) {
   return page.evaluate(() => [...(CSS.highlights.get('ks-ruler-sentence') || [])].map(range => range.toString()).join(''));
+}
+// The ruler repaints a frame after the page turns; give it a moment before reading it.
+async function settledSentence(page, expected) {
+  await page.waitForFunction(text => [...(CSS.highlights.get('ks-ruler-sentence') || [])]
+    .map(range => range.toString()).join('') === text, expected, {timeout: 3000}).catch(() => {});
+  return rulerSentence(page);
 }
 function handle(page) { return page.getByRole('button', {name: '移动阅读尺'}); }
 async function wordPosition(block, word) {
@@ -70,7 +84,7 @@ test('阅读尺 is a fourth style: four colours at standard strength, no setting
     await page.mouse.click(point.x, point.y);
     assert.equal(await left.locator('.ks-ruler-band').count(), 0);
     assert.ok(await right.locator('.ks-ruler-band').count() > 0);
-    assert.equal(await rulerSentence(page), '这里说明一下');
+    assert.equal(await settledSentence(page, '这里说明一下'), '这里说明一下');
     assert.equal(await page.evaluate(() => CSS.highlights.get('ks-word-key')?.size || 0), 0, '字底提亮 is off');
     await handle(page).press('ArrowDown');
     assert.match(await rulerSentence(page), /细柳镇中学/);
@@ -79,7 +93,7 @@ test('阅读尺 is a fourth style: four colours at standard strength, no setting
     await page.mouse.down();
     await page.mouse.move(grip.x + grip.width / 2, point.y, {steps: 8});
     await page.mouse.up();
-    assert.equal(await rulerSentence(page), '这里说明一下');
+    assert.equal(await settledSentence(page, '这里说明一下'), '这里说明一下');
 
     await rulerOn(page);
     assert.deepEqual(await pressed(), ['阅读尺'], 'clicking it again keeps it on');
@@ -113,7 +127,7 @@ test('the ruler and its sentence survive paging, resizing and reloading, and sta
     assert.equal(await page.locator('.ks-reader').getAttribute('data-style'), 'plain');
     for (let i = 0; i < 40 && !(await original.count()); i++) await page.locator('.ks-prev').click();
     await original.waitFor();
-    assert.equal(await rulerSentence(page), '这里说明一下', 'the saved sentence comes back');
+    assert.equal(await settledSentence(page, '这里说明一下'), '这里说明一下', 'the saved sentence comes back');
     const target = await wordPosition(original, '说明');
     const grip = await handle(page).boundingBox();
     assert.ok(Math.abs(grip.y + grip.height / 2 - target.y) < 17, 'the marker returns to the actual line');
@@ -140,14 +154,14 @@ test('the ruler keeps adjacent short sentences distinct, while links, selections
     const middle = await wordPosition(text, '树叶');
     await page.mouse.click(middle.x, middle.y);
     const marked = '树叶还挂着水珠。';
-    assert.equal(await rulerSentence(page), marked);
+    assert.equal(await settledSentence(page, marked), marked);
     const first = await wordPosition(text, '窗外');
     await page.mouse.move(first.x, first.y);
     await page.mouse.down();
     await page.mouse.move(middle.x, middle.y, {steps: 5});
     await page.mouse.up();
     assert.ok((await page.evaluate(() => getSelection().toString())).includes('雨停'));
-    assert.equal(await rulerSentence(page), marked);
+    assert.equal(await settledSentence(page, marked), marked);
     await page.evaluate(() => getSelection().removeAllRanges());
     const link = body.getByRole('link', {name: '资料来源'});
     // Observe real hit-testing while keeping this test on the local page.
@@ -155,9 +169,9 @@ test('the ruler keeps adjacent short sentences distinct, while links, selections
     await link.click();
     assert.equal(await link.getAttribute('data-visited'), 'yes');
     await body.getByText('表格中的文字。').click();
-    assert.equal(await rulerSentence(page), marked);
+    assert.equal(await settledSentence(page, marked), marked);
     await style(page, '原文');
-    assert.equal(await rulerSentence(page), '');
+    assert.equal(await settledSentence(page, ''), '');
   } finally { await page.close(); }
 });
 

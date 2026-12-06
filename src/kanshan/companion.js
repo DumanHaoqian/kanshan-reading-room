@@ -10,10 +10,10 @@
   const pet = document.createElement('div');
   pet.className = 'ks-pet';
   pet.innerHTML = `
-    <button type="button" class="ks-pet-button" aria-label="看山陪读" title="看山陪读"
+    <button type="button" class="ks-pet-button" aria-label="看山书房" title="看山书房"
       aria-expanded="false" aria-controls="ks-pet-panel"><span class="ks-pet-sprite" aria-hidden="true"></span></button>
     <section class="ks-pet-panel" id="ks-pet-panel" aria-labelledby="ks-pet-heading" hidden>
-      <h2 class="ks-pet-heading" id="ks-pet-heading">看山陪读</h2>
+      <h2 class="ks-pet-heading" id="ks-pet-heading">看山书房</h2>
       <div class="ks-pet-menu">
       <div class="ks-pet-group" role="group" aria-labelledby="ks-pet-talk">
       <p class="ks-pet-caption" id="ks-pet-talk">聊天</p>
@@ -47,7 +47,7 @@
           <button type="button" class="ks-pet-larger" aria-label="放大刘看山">+</button>
         </div>
         <button type="button" class="ks-pet-mirror" aria-pressed="false">左右镜像<span class="ks-pet-option-value" aria-hidden="true"></span></button>
-        <button type="button" class="ks-pet-back">返回陪读菜单</button>
+        <button type="button" class="ks-pet-back">返回看山书房菜单</button>
       </div>
     </section>
     <div class="ks-pet-bubble" hidden><span role="status"></span>
@@ -138,7 +138,7 @@
     menu.hidden = view !== menu;
     appearance.hidden = view !== appearance;
     panel.scrollTop = 0;
-    find('heading').textContent = view === appearance ? '设置刘看山' : '看山陪读';
+    find('heading').textContent = view === appearance ? '设置刘看山' : '看山书房';
     position?.refresh();
     if (view === appearance) {
       // Keep repeated +/- clicks under the pointer as the character changes size.
@@ -274,6 +274,26 @@
     position?.refresh();
   }
   pet.addEventListener('ks:dwell', event => { if (event.detail?.type === 'prompt') askStillReading(); });
+  // Just back from 知乎登录: Kanshan says hello by name, once per login
+  // (zhihu-account.js keeps the name until someone says it).
+  let welcomeTimer;
+  function welcomeBack() {
+    if (!reading || !reader.open || document.hidden || !panel.hidden || !bubble.hidden || contentsOpen || agentOpen ||
+        pet.hasAttribute('data-resting')) return;
+    const name = window.KanshanAccount?.takeWelcome?.();
+    if (!name) return;
+    const text = '欢迎回来，' + name + '！';
+    delete bubble.dataset.break;
+    dismiss.textContent = '×';
+    dismiss.title = '收起气泡';
+    dismiss.setAttribute('aria-label', dismiss.title);
+    status.textContent = text;
+    bubble.hidden = false;
+    position?.refresh();
+    clearTimeout(welcomeTimer);
+    welcomeTimer = setTimeout(() => { if (status.textContent === text) hideBubble(); }, 5200);
+  }
+  document.addEventListener('ks:account', welcomeBack);
   function hideBubble() {
     const returnFocus = bubble.contains(document.activeElement) && reading && reader.open;
     bubble.hidden = true;
@@ -425,6 +445,7 @@
         setPage(detail);
         syncClock();
         rest();
+        setTimeout(welcomeBack, 900);
         break;
       case 'close':
         reading = false;

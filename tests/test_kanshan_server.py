@@ -216,6 +216,57 @@ class PrivatePromptTest(unittest.TestCase):
             self.assertFalse(os.environ["POE_API_KEY"])
 
 
+class FakeStore:
+    """Stands in for keyring, so tests never touch the real credential store."""
+    def __init__(self, saved=None, broken=False):
+        self.saved, self.broken = dict(saved or {}), broken
+
+    def get_password(self, service, name):
+        if self.broken:
+            raise RuntimeError("no backend")
+        return self.saved.get((service, name))
+
+    def set_password(self, service, name, value):
+        self.saved[(service, name)] = value
+
+    def delete_password(self, service, name):
+        del self.saved[(service, name)]
+
+
+class SavedKeysTest(unittest.TestCase):
+    SERVICE = app.KEYRING_SERVICE
+
+    def test_saved_keys_fill_only_what_the_environment_lacks(self):
+        store = FakeStore({(self.SERVICE, "POE_API_KEY"): "saved-poe", (self.SERVICE, "ZHIHU_ACCESS_SECRET"): "saved-zh"})
+        blank = {name: "" for name in app.SAVED_KEYS}
+        with patch.dict(os.environ, dict(blank, ZHIHU_ACCESS_SECRET="from-env")), \
+             patch.object(app, "credential_store", return_value=store):
+            self.assertEqual(app.load_saved_keys(), ["POE_API_KEY"])
+            self.assertEqual(os.environ["POE_API_KEY"], "saved-poe")
+            self.assertEqual(os.environ["ZHIHU_ACCESS_SECRET"], "from-env")
+            self.assertFalse(os.environ["ZHIHU_OAUTH_APP_KEY"])
+
+    def test_no_keyring_or_no_backend_starts_without_saved_keys(self):
+        with patch.dict(os.environ, {"POE_API_KEY": ""}):
+            for store in (None, FakeStore(broken=True)):
+                with self.subTest(store=store), patch.object(app, "credential_store", return_value=store):
+                    self.assertEqual(app.load_saved_keys(), [])
+                    self.assertFalse(os.environ["POE_API_KEY"])
+
+    def test_save_keeps_replaces_or_removes_each_key_and_forget_clears_them(self):
+        store = FakeStore({(self.SERVICE, "POE_API_KEY"): "old-poe", (self.SERVICE, "ZHIHU_ACCESS_SECRET"): "old-zh"})
+        answers = iter(["", "-", " new-id ", "new-key", ""])  # keep, remove, set, set, skip
+        with patch.object(app, "credential_store", return_value=store), \
+             patch.object(app, "getpass", side_effect=lambda prompt: next(answers)) as prompt:
+            app.save_keys()
+            self.assertEqual(prompt.call_count, len(app.SAVED_KEYS))
+            self.assertEqual(store.saved, {(self.SERVICE, "POE_API_KEY"): "old-poe",
+                                           (self.SERVICE, "ZHIHU_OAUTH_APP_ID"): "new-id",
+                                           (self.SERVICE, "ZHIHU_OAUTH_APP_KEY"): "new-key"})
+            self.assertEqual(app.forget_keys(), ["POE_API_KEY", "ZHIHU_OAUTH_APP_ID", "ZHIHU_OAUTH_APP_KEY"])
+            self.assertEqual(store.saved, {})
+
+
 class EndpointTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -290,10 +341,12 @@ class EndpointTest(unittest.TestCase):
                 self.assertEqual(self.fetch("GET", quote(path))[0], 404)
 
     def test_status_and_missing_key(self):
-        with patch.dict(os.environ, {"POE_API_KEY": "", "ZHIHU_ACCESS_SECRET": ""}):
+        with patch.dict(os.environ, {"POE_API_KEY": "", "ZHIHU_ACCESS_SECRET": "", "ZHIHU_OAUTH_APP_ID": "",
+                                     "ZHIHU_OAUTH_APP_KEY": "", "ZHIHU_OAUTH_REDIRECT_URI": "", "DOUBAO_API_KEY": ""}):
             status, _, body = self.fetch("GET", "/api/kanshan/status")
             self.assertEqual(status, 200)
-            self.assertEqual(json.loads(body), {"chat": False, "related": False})
+            self.assertEqual(json.loads(body), {"chat": False, "related": False, "login": False, "voice": False})
+            self.assertEqual(self.fetch("GET", "/api/kanshan/oauth/login")[0], 404, "no login without OAuth settings")
             status, _, body = self.fetch("POST", "/api/kanshan/chat", request_data())
             self.assertEqual(status, 503)
             self.assertIn("POE_API_KEY", json.loads(body)["error"])

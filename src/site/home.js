@@ -27,8 +27,31 @@
     const reference = screenshotCards.find(other => sameArticle(card,other));
     return reference && !card.cover ? {...card,cover:reference.cover} : card;
   }) : screenshotCards;
-  const cards = [...recommendations, ...offlineCards.filter(card => !recommendations.some(other => sameArticle(card,other)))];
   const bodies = new Map((window.ZHIHU_OFFLINE_ARTICLES || []).map(article => [article.id,article.bodyHtml]));
+  const cards = dealt([...recommendations, ...offlineCards.filter(card => !recommendations.some(other => sameArticle(card,other)))]);
+  // Each visit deals the feed afresh, in tiers: long reads first, then
+  // medium, then short posts, shuffled within each tier.
+  function readingLength(card) {
+    const html = card.sampleId && bodies.get(card.sampleId);
+    if (html) return html.replace(/<[^>]+>/g,'').replace(/\s+/g,'').length;
+    return card.sampleId ? Infinity : 0;   // the bundled sample books are full-length articles
+  }
+  function tier(card) {
+    const length = readingLength(card);
+    return length >= 3000 ? 0 : length >= 800 ? 1 : 2;
+  }
+  function dealt(list) {
+    const random = n => {
+      const buffer = new Uint32Array(1);
+      return window.crypto?.getRandomValues ? crypto.getRandomValues(buffer)[0] % n : Math.floor(Math.random() * n);
+    };
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = random(i + 1);
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    const tiers = new Map(list.map(card => [card, tier(card)]));
+    return list.sort((a, b) => tiers.get(a) - tiers.get(b));
+  }
   const localSources = new Map();
   for (const card of cards) {
     if (!card.sampleId || !sourceUrl(card)) continue;

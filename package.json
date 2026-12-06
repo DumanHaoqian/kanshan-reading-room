@@ -1,0 +1,18 @@
+{
+  "name": "reading-assistant",
+  "private": true,
+  "description": "看山书房 · 知乎长文沉浸伴读: a Zhihu-style long-read reader with Liu Kanshan as a reading companion. The site has no build step; this file only pins the test tooling.",
+  "license": "MIT",
+  "scripts": {
+    "test": "npm run test:py && npm run test:web",
+    "test:py": "python -m unittest discover -s tests -p \"test_*.py\"",
+    "test:web": "node --test --test-concurrency=1 \"tests/reader-*.cjs\"",
+    "serve": "python scripts/kanshan_server.py"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.57.0"
+  }
+}

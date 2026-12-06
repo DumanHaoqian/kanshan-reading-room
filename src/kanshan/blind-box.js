@@ -1,5 +1,7 @@
 // 阅读盲盒: Kanshan picks the one Zhihu post that best fits the sentences the
-// reader saved (收藏这句, the same list the capsule machine draws from). The title stays hidden until the box is opened. The box stands
+// reader saved (收藏这句, the same list the capsule machine draws from) and,
+// when they are signed in, their Zhihu 收藏; with neither, one of the library's
+// best long reads. The title stays hidden until the box is opened. The box stands
 // in Kanshan's corner beside the capsule machine (blind-box-scene.js); opening
 // it, there or from Kanshan's menu, plays the moment and then opens the
 // post: in our reader when it holds the full text, otherwise on Zhihu. The
@@ -58,11 +60,16 @@
     hint.hidden = true;
   }
 
+  // Signed in to Zhihu with 收藏 readable, the service adds the reader's Zhihu
+  // collections as clues (kanshan_server.py), so the box works with nothing saved here.
+  const account = () => window.KanshanAccount;
+  const zhihuClues = () => !!(account()?.user && account().collections);
+
   // What we ask for: the newest saved sentences, everything already read or opened,
   // and the article on the page, which is never recommended back.
   function request() {
     const saved = collection.list().reverse();
-    if (!saved.length || !reader.open) return null;
+    if ((!saved.length && !zhihuClues()) || !reader.open) return null;
     const sample = window.KanshanReaderSaved?.sampleId?.() || '';
     const article = {
       url: articles.articleUrl(sample),
@@ -91,14 +98,39 @@
       throw new Error(error?.name === 'TimeoutError' ? '知乎检索超时，请再试一次。' : '连接不到陪读服务。' + serviceHelp);
     });
   }
+  // With nothing to go on (no saved sentence, not signed in), or when the
+  // search finds nothing or cannot run, the box still holds a post: one of the
+  // library's best-liked long reads that this reader has not opened yet,
+  // a different one each time.
+  const plainLength = html => String(html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '').length;
+  const tally = value => typeof value === 'number' ? value
+    : typeof value === 'string' ? (parseFloat(value) || 0) * (value.includes('万') ? 10000 : 1) : 0;
+  function libraryPick(exclude = []) {
+    const current = window.KanshanReaderSaved?.sampleId?.() || '';
+    const seen = new Set([...articles.opened(), ...exclude].map(articles.page).filter(Boolean));
+    const long = (window.ZHIHU_OFFLINE_ARTICLES || []).filter(entry =>
+      entry?.url && entry.title && entry.id !== current && plainLength(entry.bodyHtml) >= 3000);
+    const unread = long.filter(entry => !seen.has(articles.page(entry.url)));
+    const pool = (unread.length ? unread : long)
+      .sort((a, b) => tally(b.upvotes) + tally(b.favorites) - tally(a.upvotes) - tally(a.favorites)).slice(0, 12);
+    const entry = pool[Math.floor(Math.random() * pool.length)];
+    return entry ? { title: entry.title, url: entry.url, author: entry.author || '', excerpt: entry.excerpt || '', library: true } : null;
+  }
   // Pack the box ahead of time, so opening it never waits on the search. The
   // box in the corner twinkles once something is inside.
   function recommendation() {
+    if (!reader.open) return null;
     const body = request();
-    if (!body) return null;
-    const key = JSON.stringify(body);
+    const key = body ? JSON.stringify(body) : 'library';
     if (prefetched?.key !== key || (prefetched.settled?.error && Date.now() - prefetched.at > 8000)) {
-      const promise = fetchBox(body);
+      const fallback = () => libraryPick(body?.exclude);
+      const promise = body
+        ? fetchBox(body).then(item => item || fallback(), error => {
+          const pick = fallback();
+          if (!pick) throw error;
+          return pick;
+        })
+        : Promise.resolve(fallback());
       const entry = { key, promise, settled: null, at: Date.now() };
       prefetched = entry;
       stand.ready = false;
@@ -112,11 +144,16 @@
   let packTimer;
   function pack(delay = 700) {
     clearTimeout(packTimer);
-    packTimer = setTimeout(() => { if (reader.open && !opening && http) recommendation()?.catch(() => {}); }, delay);
+    packTimer = setTimeout(() => { if (reader.open && !opening) recommendation()?.catch(() => {}); }, delay);
   }
   // A new or removed sentence repacks the box; the capsule machine drawing one does not.
   document.addEventListener('ks:collection', ({ detail }) => {
     if (detail?.type === 'draw') return;
+    stand.ready = false;
+    pack();
+  });
+  document.addEventListener('ks:account', () => {
+    prefetched = null;
     stand.ready = false;
     pack();
   });
@@ -130,7 +167,7 @@
   const cards = window.KanshanZhihuCards;
   const go = item => cards.open(item);
 
-  const failed = error => error ? ['盲盒没能打开', error.message] : ['这次的盲盒是空的', '收藏过的句子都读得差不多了，再收藏几句新的试试。'];
+  const failed = error => error ? ['盲盒没能打开', error.message] : ['这次的盲盒是空的', '收藏过的内容都读得差不多了，再收藏几句新的试试。'];
   const setBusy = on => { for (const control of [stand.button, menuEntry]) control?.toggleAttribute('aria-busy', on); };
   // Hints point at the corner's box, where the moment happens, or at Kanshan when
   // the page is too narrow for it. Escape returns to where the reader came from.
@@ -138,10 +175,14 @@
     if (opening) return;
     hideHint();
     returnTo = from;
-    if (!collection.list().length) {
+    if (!request() && !libraryPick()) {
       stand.shake();
-      showHint('先收藏一句', '在书页上选中一句，点「收藏这句」，看山就照着它给你挑一篇知乎好文。', [
+      const invite = account()?.enabled && !account().user;
+      showHint('先收藏一句', invite
+        ? '在书页上选中一句，点「收藏这句」；或者登录知乎，看山按你的知乎收藏挑一篇。'
+        : '在书页上选中一句，点「收藏这句」，看山就照着它给你挑一篇知乎好文。', [
         ['在这页试试', () => { hideHint(); window.KanshanReaderSaved?.trySentence(); }],
+        ...(invite ? [['登录知乎', () => { hideHint(); account().login(); }, 'ks-bb-login']] : []),
         ['知道了', hideHint, 'ks-bb-dismiss'],
       ]);
       return;
@@ -162,7 +203,12 @@
     try {
       await stand.play({
         pending,
-        describe: item => { const post = cards.describe(item); return { title: post?.title || item.title, meta: post?.meta || '' }; },
+        describe: item => {
+          const post = cards.describe(item);
+          // A signed-out reader learns where a box fitted to them comes from.
+          const invite = item.library && account()?.enabled && !account().user ? '登录知乎后，看山按你的收藏挑' : '';
+          return { title: post?.title || item.title, meta: [post?.meta, invite].filter(Boolean).join(' · ') };
+        },
         open: item => { leaving = true; prefetched = null; go(item); },
         fail: error => {
           const [title, text] = failed(error);

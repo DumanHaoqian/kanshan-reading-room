@@ -9,6 +9,7 @@ const http = require('node:http');
 const path = require('node:path');
 const {before, after, test} = require('node:test');
 const {chromium} = require('playwright');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const types = {'.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8',
@@ -22,6 +23,14 @@ const REMOTE = {url:'https://www.zhihu.com/question/9584376041/answer/1996701363
 // One sentence from 收藏这句, the list the capsule machine and the box share.
 const SAVED = {id:`${HERE}:3:0`, sample:HERE, block:3, start:0, end:25, text:'超分辨率重建要从低分辨率图像里恢复丢失的高频细节。',
   title:'超分辨率图像重建原理是什么？', author:'某人', url:'https://www.zhihu.com/question/276891263/answer/2109240226686187278'};
+
+// The library's long reads (3000+ characters), which the box falls back on.
+const LONG = (() => {
+  const sandbox = {window:{}};
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'data', 'feed-data.js'), 'utf8'), sandbox);
+  return new Set(sandbox.window.ZHIHU_OFFLINE_ARTICLES
+    .filter(article => article.bodyHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, '').length >= 3000).map(article => article.id));
+})();
 
 let browser, server, origin;
 before(async () => {
@@ -176,38 +185,28 @@ test('the box stands in Kanshan\'s corner beside the capsule machine, clear of t
   } finally { await page.context().close(); }
 });
 
-test('with nothing saved, the box asks for a sentence and the page offers one to save', async () => {
-  const page = await openBook();
+test('with nothing saved, the box still holds one of the library\'s long reads, found without a search', async () => {
+  const page = await openBook({reducedMotion:'reduce'});
   try {
     await cornerReady(page);
-    // Tapping the corner's box points its hint at the box.
-    await page.locator('.ks-bb-stand').click();
-    const hint = page.locator('.ks-bb-hint');
-    await assert.doesNotReject(hint.waitFor({state:'visible'}));
-    assert.equal(await hint.getAttribute('data-side'), 'above');
-    assert.match(await hint.textContent(), /先收藏一句[\s\S]*收藏这句/);
-    await hint.getByRole('button', {name:'知道了'}).click();
-    // On a narrow page the corner has no room for the box: Kanshan's menu opens it,
-    // the hint points at him, and Escape hands focus back to him.
-    const size = page.viewportSize();
-    await page.setViewportSize({width:640, height:820});
-    await page.waitForFunction(() => !window.KanshanBoxStand.shown);
-    await fromMenu(page);
-    await hint.waitFor({state:'visible'});
-    assert.equal(await hint.getAttribute('data-side'), 'above');
-    const [tip, kanshan] = await Promise.all([hint.boundingBox(), page.locator('.ks-reader .ks-pet-button').boundingBox()]);
-    assert.ok(tip.y + tip.height <= kanshan.y + 1, 'the hint sits above Kanshan');
-    assert.ok(tip.x <= kanshan.x + kanshan.width && tip.x + tip.width >= kanshan.x, 'and over him');
-    await page.keyboard.press('Escape');
-    await hint.waitFor({state:'hidden'});
-    assert.ok(await page.locator('.ks-reader .ks-pet-button').evaluate(el => el === document.activeElement));
-    await page.setViewportSize(size);
-    await page.waitForFunction(() => window.KanshanBoxStand.shown);
-    await fromBox(page);
-    await hint.waitFor({state:'visible'});
     assert.equal(page.asked.length, 0, 'no search without a saved sentence');
-    await hint.getByRole('button', {name:'在这页试试'}).click();
-    assert.equal(await hint.isHidden(), true);
+    const item = await page.evaluate(async () => {
+      const item = await window.KanshanReadingBox.recommendation();
+      return {...item, sample:window.KanshanArticles.sampleFor(item.url)};
+    });
+    assert.ok(item.library && LONG.has(item.sample), 'a long read from the library');
+    await fromBox(page);
+    await page.waitForURL(url => url.searchParams.get('sample') !== HERE, {timeout:SHOW});
+    const opened = new URL(page.url()).searchParams.get('sample');
+    assert.ok(LONG.has(opened), `${opened} is one of the library's long reads`);
+    assert.deepEqual(page.errors, []);
+  } finally { await page.context().close(); }
+});
+
+test('a sentence saved from the page packs the box from it', async () => {
+  const page = await openBook();
+  try {
+    await page.evaluate(() => window.KanshanReaderSaved.trySentence());
     const selected = await page.evaluate(() => getSelection().toString().trim());
     assert.ok(selected.length >= 16 && /[。！？.!?」”]$/.test(selected), `a whole sentence is selected: ${selected}`);
     // The selection offers one way to keep a sentence: 收藏这句.
@@ -223,8 +222,8 @@ test('with nothing saved, the box asks for a sentence and the page offers one to
     assert.match(like.id, new RegExp(`^${HERE}:\\d+:\\d+$`));
     assert.equal(await page.evaluate(() => CSS.highlights.get('ks-saved-sentence')?.size > 0), true, 'the saved sentence is marked');
     // Saving packs the box ahead of the click.
-    await until(() => page.asked.length === 1, 3000);
-    assert.equal(page.asked[0].likes[0].text, like.text);
+    await until(() => page.asked.length >= 1, 3000);
+    assert.equal(page.asked.at(-1).likes[0].text, like.text);
     assert.deepEqual(page.errors, []);
   } finally { await page.context().close(); }
 });
@@ -351,33 +350,21 @@ test('when Kanshan is busy he drops it and runs over, and the box still opens wi
   }
 });
 
-test('failures and empty boxes say so and leave the page as it was', async () => {
-  for (const [result, text] of [[new Error('知乎检索暂时不可用'), /盲盒没能打开[\s\S]*知乎检索暂时不可用/], [null, /这次的盲盒是空的/]]) {
-    const page = await openBook({saved:[SAVED], pick:() => result});
+test('a failed or empty search still opens one of the library\'s long reads', async () => {
+  for (const result of [new Error('知乎检索暂时不可用'), null]) {
+    const page = await openBook({saved:[SAVED], reducedMotion:'reduce', pick:() => result});
     try {
-      await holdingBook(page);
-      await cornerReady(page);
-      const hint = page.locator('.ks-bb-hint');
-      await page.evaluate(() => window.KanshanReadingBox.recommendation()?.catch(() => {}));
-      for (const [open, back] of [[fromMenu, '.ks-reader .ks-pet-button'], [fromBox, '.ks-bb-stand']]) {
-        await open(page);
-        await hint.waitFor({state:'visible'});
-        await page.waitForFunction(re => new RegExp(re).test(document.querySelector('.ks-bb-hint').textContent), text.source);
-        assert.deepEqual(await settled(page), calm, 'a box known to be empty or failing does not play the show');
-        assert.equal(await page.evaluate(() => document.querySelector('.ks-reader .ks-pet').dataset.roaming), undefined);
-        assert.equal(await page.locator('.ks-bb-stand').getAttribute('aria-busy'), null);
-        assert.equal(await page.locator('.ks-pet-box').getAttribute('aria-busy'), null);
-        await page.keyboard.press('Escape');
-        await hint.waitFor({state:'hidden'});
-        assert.ok(await page.locator(back).evaluate(el => el === document.activeElement), 'focus goes back where it came from');
-      }
-      assert.ok(new URL(page.url()).searchParams.get('sample') === HERE);
+      await fromMenu(page);
+      await page.waitForURL(url => url.searchParams.get('sample') !== HERE, {timeout:SHOW});
+      const opened = new URL(page.url()).searchParams.get('sample');
+      assert.ok(LONG.has(opened), `${opened} is one of the library's long reads`);
+      assert.equal(page.asked.length >= 1, true, 'the search was tried first');
       assert.deepEqual(page.errors, []);
     } finally { await page.context().close(); }
   }
 });
 
-test('a box that turns out empty only once the lid is open: Kanshan looks in, and the hint explains', async () => {
+test('a search that turns out empty only once the lid is open still ends on a long read', async () => {
   let release;
   const held = new Promise(resolve => { release = resolve; });
   const page = await openBook({saved:[SAVED], pick:async () => { await held; return null; }});
@@ -387,9 +374,8 @@ test('a box that turns out empty only once the lid is open: Kanshan looks in, an
     await page.locator('.ks-bb-stand').click();
     await page.locator('.ks-bb-hint').waitFor({state:'visible', timeout:SHOW});   // 看山在挑…
     release();
-    await page.waitForFunction(() => /这次的盲盒是空的/.test(document.querySelector('.ks-bb-hint').textContent), null, {timeout:SHOW});
-    await assertCalm(page);
-    assert.equal(new URL(page.url()).searchParams.get('sample'), HERE);
+    await page.waitForURL(url => url.searchParams.get('sample') !== HERE, {timeout:SHOW});
+    assert.ok(LONG.has(new URL(page.url()).searchParams.get('sample')));
     assert.deepEqual(page.errors, []);
   } finally { await page.context().close(); }
 });

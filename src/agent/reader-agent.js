@@ -35,16 +35,22 @@
         <div class="ks-agent-related" aria-live="polite"></div>
       </div>
       <form class="ks-agent-form">
-        <div class="ks-agent-tray" aria-label="待发送图片" hidden></div>
-        <textarea rows="2" maxlength="4000" aria-label="回答看山或向他提问" placeholder="问点什么，或粘贴截图…"></textarea>
-        <input class="ks-agent-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
-        <p class="ks-agent-file-note" role="status" hidden></p>
-        <div class="ks-agent-actions">
-          <button type="button" class="ks-agent-upload" title="选择图片，也可在对话框中粘贴截图">上传图片</button>
+        <div class="ks-agent-shortcuts">
           <button type="button" class="ks-agent-return">继续阅读</button>
           <button type="button" class="ks-agent-search" title="在知乎搜索输入框里的话题；留空时使用最近的提问，还没提问时使用文章标题">延伸阅读</button>
-          <button type="submit" class="ks-agent-send">发送</button>
         </div>
+        <div class="ks-agent-composer">
+          <div class="ks-agent-tray" aria-label="待发送图片" hidden></div>
+          <textarea rows="2" maxlength="4000" aria-label="回答看山或向他提问" placeholder="和看山聊聊，或粘贴截图…"></textarea>
+          <input class="ks-agent-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+          <div class="ks-agent-actions">
+            <button type="button" class="ks-agent-icon ks-agent-upload" aria-label="上传图片" title="上传图片（也可以直接粘贴截图）"><svg class="ks-agent-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.3l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.6-8.6a3.5 3.5 0 0 1 5 5l-8.6 8.6a1.8 1.8 0 0 1-2.5-2.5l7.9-7.9"/></svg></button>
+            <button type="button" class="ks-agent-icon ks-agent-voice" aria-label="语音输入" aria-pressed="false" title="语音输入：按一下开始说话，再按一下结束" hidden><svg class="ks-agent-glyph ks-agent-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><svg class="ks-agent-glyph ks-agent-spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5"/></svg></button>
+            <span class="ks-agent-timer" aria-hidden="true" hidden></span>
+            <button type="submit" class="ks-agent-send" aria-label="发送" title="发送（Enter）"><svg class="ks-agent-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg></button>
+          </div>
+        </div>
+        <p class="ks-agent-file-note" role="status" hidden></p>
       </form>
     </section>`);
   const get = name => pet.querySelector('.ks-agent-' + name);
@@ -53,6 +59,9 @@
   const scroll = get('scroll'), send = get('send'), search = get('search');
   const fileInput = get('file'), tray = get('tray'), upload = get('upload'), fileNote = get('file-note');
   const images = window.KanshanChatImages;
+  const voice = get('voice'), timer = get('timer'), Voice = window.KanshanVoice;
+  const VOICE_SECONDS = 60;
+  let recording = null;
   const imageDrafts = new Map();
   const prefix = 'kanshan.agent.v1.';
   const volatileRecords = new Map();
@@ -170,7 +179,7 @@
     }
     if (wasOpen !== !panel.hidden) pet.dispatchEvent(new CustomEvent('ks:agent-panel', {detail:{open: !panel.hidden}}));
     if (s && menu.hidden) {
-      face.setAttribute('aria-label', !panel.hidden ? '收起刘看山对话' : '看山陪读');
+      face.setAttribute('aria-label', !panel.hidden ? '收起刘看山对话' : '看山书房');
       face.setAttribute('aria-expanded', String(!panel.hidden || !invite.hidden));
       face.setAttribute('aria-controls', 'ks-agent-chat ks-pet-panel');
       face.title = face.getAttribute('aria-label') + '（可拖动）';
@@ -341,7 +350,96 @@
     button.addEventListener('click', action);
     node.append(button);
   }
+  // 语音输入: one press starts recording, the next sends the clip to Doubao
+  // and puts the words in the box, to be edited before sending.
+  function paintVoice(s) {
+    voice.hidden = !(s?.caps?.voice && Voice?.supported());
+    const live = !!recording?.recorder && !recording.stopping;
+    voice.classList.toggle('is-recording', live);
+    voice.classList.toggle('is-busy', !!recording?.stopping);
+    voice.setAttribute('aria-pressed', String(live));
+    voice.disabled = !!recording?.stopping;
+    const label = !recording ? '语音输入' : recording.stopping ? '正在识别' : !recording.recorder ? '取消' : '结束录音';
+    voice.setAttribute('aria-label', label);
+    voice.title = recording ? label : '语音输入：按一下开始说话，再按一下结束';
+    timer.hidden = !live;
+    if (live) {
+      const seconds = Math.floor((Date.now() - recording.started) / 1000);
+      timer.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+  }
+  function cancelVoice() {
+    const op = recording;
+    if (!op) return;
+    recording = null;
+    clearInterval(op.timer);
+    op.recorder?.cancel();
+    op.controller?.abort();
+    voice.style.removeProperty('--ks-voice-level');
+    if (session) paintVoice(session);
+  }
+  async function startVoice(s) {
+    if (recording || !Voice) return;
+    const op = recording = {session: s};
+    fileNotice('正在打开麦克风…');
+    paintVoice(s);
+    try {
+      const recorder = await Voice.start({onLevel: level =>
+        voice.style.setProperty('--ks-voice-level', Math.min(1, level * 4).toFixed(2))});
+      if (recording !== op) { recorder.cancel(); return; }
+      op.recorder = recorder;
+      op.started = Date.now();
+      op.timer = setInterval(() => {
+        if (Date.now() - op.started >= VOICE_SECONDS * 1000) finishVoice();
+        else paintVoice(s);
+      }, 250);
+      fileNotice('正在听…说完再按一下麦克风。');
+    } catch (error) {
+      if (recording !== op) return;
+      recording = null;
+      fileNotice(['NotAllowedError', 'SecurityError'].includes(error?.name) ? '没有麦克风权限：请在浏览器地址栏允许使用麦克风。'
+        : error?.name === 'NotFoundError' ? '没有找到麦克风。' : '无法打开麦克风，请重试。');
+    }
+    if (session === s) paintVoice(s);
+  }
+  async function finishVoice() {
+    const op = recording;
+    if (!op?.recorder || op.stopping) return;
+    op.stopping = true;
+    clearInterval(op.timer);
+    voice.style.removeProperty('--ks-voice-level');
+    paintVoice(op.session);
+    fileNotice('正在识别…');
+    try {
+      const {audio, seconds} = await op.recorder.stop();
+      if (seconds < 0.4) throw new Error('录音太短了，请再说一次。');
+      op.controller = new AbortController();
+      const data = await request('transcribe', {audio}, op.controller.signal);
+      if (recording !== op) return;
+      const text = typeof data?.text === 'string' ? data.text.trim() : '';
+      if (!text) fileNotice('没听清，请再说一次。');
+      else {
+        fileNotice('');
+        input.value = (input.value + text).slice(0, 4000);
+        input.focus({preventScroll: true});
+        input.setSelectionRange(input.value.length, input.value.length);
+        input.dispatchEvent(new Event('input'));
+      }
+    } catch (error) {
+      if (recording === op && error?.name !== 'AbortError') fileNotice(error?.message || '语音识别失败，请重试。');
+    } finally {
+      if (recording === op) recording = null;
+      if (session) paintVoice(session);
+    }
+  }
+  voice.onclick = () => {
+    if (!recording) startVoice(session);
+    else if (!recording.recorder) cancelVoice();
+    else finishVoice();
+  };
+
   function buttons(s) {
+    paintVoice(s);
     send.disabled = (!input.value.trim() && !s.images.length) || !!s.loadingImages || s.pending?.mode === 'chat';
     upload.disabled = s.images.length + (s.loadingImages || 0) >= images.limit || s.pending?.mode === 'chat';
     search.disabled = !!s.searching;
@@ -377,6 +475,7 @@
     if (view === 'chat') scroll.scrollTop = scroll.scrollHeight;
   }
   function end() {
+    cancelVoice();
     if (!session) return;
     flushDraft(session);
     session.pending?.controller.abort();
@@ -428,6 +527,14 @@
     const thumbs = attachments.map(image => image.thumb);
     const op = s.pending = {controller, mode, question, thumbs};
     if (mode === 'chat') fileNotice('');
+    if (mode === 'chat' && question) {
+      // The question moves into the conversation at once, leaving the box
+      // empty for the next one; a failed send puts it back.
+      input.value = s.record.draft = '';
+      clearTimeout(s.saveTimer);
+      s.saveTimer = null;
+      save(s, ['draft']);
+    }
     const active = () => session === s && s.pending === op;
     s.failure = null;
     paint(s);
@@ -466,12 +573,6 @@
           s.record.history.push({role:'user', content:question, ...(thumbs.length ? {thumbs} : {})});
           s.images = [];
           imageDrafts.delete(s.id);
-          if (input.value.trim() === question) {
-            input.value = s.record.draft = '';
-            clearTimeout(s.saveTimer);
-            s.saveTimer = null;
-            if (!latest.draft || latest.draft.trim() === question) fields.push('draft');
-          }
         }
         const answer = {role:'assistant', content:reply};
         if (mode === 'chat' && window.KanshanReaderSources?.findQuote(data.evidence?.quote))
@@ -493,6 +594,11 @@
       } else await exchange();
     } catch (error) {
       if (active()) s.failure = {mode, message:controller.signal.aborted ? '模型回复超时，请重试。' : error.message};
+      if (mode === 'chat' && question && !s.record.draft.trim()) {
+        s.record.draft = question;
+        save(s, ['draft']);
+        if (session === s && !input.value.trim()) input.value = question;
+      }
     } finally {
       clearTimeout(timeout);
       if (active()) { s.pending = null; paint(s); }
@@ -590,6 +696,7 @@
 
   // Closing the chat after 找相关讨论 returns to the discussed sentence; otherwise focus goes back to Kanshan.
   function closeChat(focus = true) {
+    cancelVoice();
     const wasOpen = !panel.hidden;
     setView('closed');
     if (wasOpen && window.KanshanReaderDiscussion?.resume()) return;
@@ -692,7 +799,7 @@
   reader.addEventListener('cancel', event => {
     if (!panel.hidden) { event.preventDefault(); closeChat(); }
   });
-  window.addEventListener('pagehide', () => { if (session) flushDraft(session); });
+  window.addEventListener('pagehide', () => { cancelVoice(); if (session) flushDraft(session); });
   window.addEventListener('storage', event => {
     const s = session;
     if (!s || event.key !== prefix + s.id || volatileRecords.has(s.id)) return;

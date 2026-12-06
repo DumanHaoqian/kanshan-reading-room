@@ -1,0 +1,100 @@
+/* 知乎登录 and 我的知乎书房 (zhihu-account.js). The button keeps the class of the
+   avatar it replaces (.viewer or .profile-dot), so the page's layout still applies. */
+.ks-account {
+  display: inline-flex; align-items: center; gap: .45rem; flex: none;
+  padding: 0; border: 0; background: none; color: var(--ink, #121722);
+  font: inherit; cursor: pointer;
+}
+.ks-account.viewer, .ks-account.profile-dot { width: auto; height: 2rem; border-radius: 1rem; object-fit: initial }
+.ks-account:focus-visible { outline: 2px solid var(--blue, #1772f6); outline-offset: 2px }
+.ks-account[data-state="out"] {
+  height: 2rem; padding: 0 .85rem; border: 1px solid var(--blue, #1772f6); border-radius: 1rem;
+  color: var(--blue, #1772f6); font-size: .86rem; font-weight: 600; white-space: nowrap;
+}
+.ks-account[data-state="out"]:hover { background: rgba(23, 114, 246, .08) }
+.ks-account-face, .ks-account-big {
+  flex: none; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: #e8eef7;
+}
+.ks-account-initial {
+  display: inline-grid; place-items: center; color: var(--blue, #1772f6); font-weight: 700; font-size: .9rem;
+}
+.ks-account-name {
+  max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem;
+}
+
+.ks-account-panel {
+  position: fixed; z-index: 1000; max-height: min(34rem, calc(100dvh - 5rem));
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: .5rem; background: white; color: var(--ink, #121722);
+  box-shadow: 0 .6rem 2rem rgba(18, 23, 34, .18), 0 0 0 1px rgba(18, 23, 34, .06);
+  font-size: .88rem;
+}
+.ks-account-panel[hidden] { display: none }
+.ks-account-head { display: flex; align-items: center; gap: .7rem; padding: .9rem 1rem .7rem }
+.ks-account-big { width: 2.6rem; height: 2.6rem }
+.ks-account-head .ks-account-initial { font-size: 1.1rem }
+.ks-account-who { display: grid; min-width: 0; flex: 1 }
+.ks-account-who strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem }
+.ks-account-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #8491a5); font-size: .78rem }
+.ks-account-close {
+  flex: none; width: 2.2rem; height: 2.2rem; border: 0; border-radius: 50%; background: none;
+  color: var(--muted, #8491a5); font-size: 1.3rem; cursor: pointer;
+}
+.ks-account-close:hover { background: #f2f4f7; color: var(--ink, #121722) }
+.ks-account-title { margin: 0; padding: .2rem 1rem .45rem; font-size: .82rem; color: var(--muted, #8491a5); font-weight: 600 }
+.ks-account-list { flex: 1; min-height: 4rem; overflow-y: auto; overscroll-behavior: contain; padding: 0 .5rem .4rem }
+.ks-account-note { margin: .4rem .5rem 1rem; color: var(--muted, #8491a5); line-height: 1.6 }
+.ks-account-retry, .ks-account-related, .ks-account-logout {
+  min-height: 2rem; border: 0; border-radius: .25rem; font: inherit; font-size: .8rem; cursor: pointer;
+}
+.ks-account-retry { margin-left: .5rem; padding: 0 .6rem; background: rgba(23, 114, 246, .1); color: var(--blue, #1772f6) }
+.ks-account-card { padding: .7rem .5rem; border-top: 1px solid #eef0f3 }
+.ks-account-card:first-child { border-top: 0 }
+.ks-account-card-title {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  color: var(--ink, #121722); font-weight: 600; line-height: 1.45; text-decoration: none;
+}
+.ks-account-card-title:hover { color: var(--blue, #1772f6) }
+.ks-account-meta { margin: .25rem 0 0; color: var(--muted, #8491a5); font-size: .76rem }
+.ks-account-excerpt {
+  margin: .3rem 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  color: #535b6a; font-size: .8rem; line-height: 1.55;
+}
+.ks-account-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .5rem }
+.ks-account-actions a {
+  display: inline-flex; align-items: center; min-height: 2rem; padding: 0 .7rem; border-radius: .25rem;
+  font-size: .8rem; text-decoration: none;
+}
+.ks-account-read { background: var(--blue, #1772f6); color: white }
+.ks-account-zhihu { background: rgba(23, 114, 246, .1); color: var(--blue, #1772f6) }
+.ks-account-related { padding: 0 .7rem; background: #f2f4f7; color: var(--ink, #121722) }
+.ks-account-foot {
+  display: flex; align-items: center; gap: .6rem; padding: .65rem 1rem; border-top: 1px solid #eef0f3;
+  color: var(--muted, #8491a5); font-size: .72rem; line-height: 1.45;
+}
+.ks-account-foot span { flex: 1 }
+.ks-account-logout { flex: none; padding: 0 .7rem; background: none; color: #8a3a3a; border: 1px solid #e7d3d3 }
+.ks-account-logout:hover { background: #fbf2f2 }
+
+.ks-account-toast {
+  position: fixed; z-index: 1001; left: 50%; top: calc(var(--bar, 3.6rem) + .6rem); transform: translateX(-50%);
+  max-width: calc(100vw - 2rem); padding: .55rem 1rem; border-radius: .4rem;
+  background: rgba(18, 23, 34, .88); color: white; font-size: .85rem; line-height: 1.5; text-align: center;
+}
+.ks-account-toast[hidden] { display: none }
+
+/* Phones: the button stays (it is the only way in), the name goes, and the
+   panel becomes a sheet from the bottom edge with thumb-sized targets. */
+@media (max-width: 600px) {
+  /* Outranks the pages' phone avatar size (1.65rem square), which would clip 知乎登录. */
+  .top-actions .ks-account.viewer, .home-page .top-actions .ks-account.profile-dot { display: inline-flex; width: auto; height: 1.8rem; margin: 0 }
+  .ks-account-name { display: none }
+  .ks-account[data-state="out"] { height: 1.8rem; padding: 0 .6rem; font-size: .78rem }
+  .ks-account-face { width: 1.75rem; height: 1.75rem }
+  .ks-account-panel {
+    left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto !important;
+    max-height: 78dvh; border-radius: .9rem .9rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .ks-account-actions a, .ks-account-related, .ks-account-logout, .ks-account-retry { min-height: 2.5rem }
+}

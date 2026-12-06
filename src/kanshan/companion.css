@@ -322,7 +322,7 @@
   .ks-pet-bubble { min-height: 24px; }
 }
 @media (max-width: 600px) {
-  .float-tools { --pet-side: .68rem; --pet-bottom: 3.85rem; --pet-base-size: 72px; }
+  .float-tools { --pet-side: .68rem; --pet-bottom: 3.85rem; --pet-base-size: 60px; }
 }
 @media (max-width: 355px) {
   .ks-reader { --ks-book-pet-base: 48px; }

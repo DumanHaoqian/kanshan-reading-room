@@ -11,10 +11,12 @@ OUTPUT = ROOT / "dist" / (NAME + ".zip")
 
 
 def bundle_files():
-    files = [ROOT / "index.html", ROOT / "home.html", ROOT / "README.md"]
+    files = [ROOT / "index.html", ROOT / "home.html", ROOT / "README.md", ROOT / "LICENSE"]
+    # The user guide, and the pictures README.md shows.
+    files.extend([ROOT / "docs" / "USER_GUIDE.md", *(ROOT / "docs" / "readme").glob("*.webp")])
     for folder in ("src", "data"):
         files.extend(path for path in (ROOT / folder).rglob("*") if path.suffix in (".js", ".css"))
-    for name in ("kanshan_server.py", "kanshan_agent.md", "kanshan_zhihu.py"):
+    for name in ("kanshan_server.py", "kanshan_agent.md", "kanshan_zhihu.py", "kanshan_oauth.py", "kanshan_voice.py"):
         files.append(ROOT / "scripts" / name)
     # The 伴读唱机's records, sleeves and their licences.
     music = ROOT / "music"

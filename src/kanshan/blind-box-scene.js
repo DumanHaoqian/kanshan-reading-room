@@ -15,7 +15,8 @@
   if (!reader || !footer) return;
   const corner = window.KanshanCorner;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const narrow = matchMedia('(max-width: 700px)');
+  // Narrow pages, and phones on their side, keep the book clear: the box opens from Kanshan's menu.
+  const narrow = matchMedia('(max-width: 700px), (max-height: 480px)');
 
   // Box geometry in corner units (one unit is one Kanshan wide at the machine).
   const W = .42, H = .28, D = .42, LID = .075, LIP = .016, BASE = .045, BASE_R = .3;

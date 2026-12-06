@@ -3,20 +3,27 @@
 import argparse
 import base64
 import binascii
+from collections import deque
 from getpass import getpass
+from http.cookies import CookieError, SimpleCookie
 from html.parser import HTMLParser
 import ipaddress
+import math
 import json
 import mimetypes
 import os
 from pathlib import Path
 import re
 import shutil
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+import kanshan_oauth
+import kanshan_voice
 import kanshan_zhihu
 
 
@@ -74,9 +81,10 @@ WEB_FILES = public_web_files()
 
 
 class ApiError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, retry_after=None):
         super().__init__(message)
         self.status = status
+        self.retry_after = retry_after
 
 
 def field(obj, key, limit, *, required=False):
@@ -90,16 +98,25 @@ def field(obj, key, limit, *, required=False):
     return value
 
 
-def blind_box(data):
-    """阅读盲盒: one recommendation ranked against the reader's saved sentences (sent as "likes")."""
+def blind_box(data, session=None):
+    """阅读盲盒: one recommendation ranked against the reader's saved sentences (sent as "likes").
+
+    A reader signed in with Zhihu also brings their 近期收藏 as clues, read here
+    from the session, so the browser never relays them; those posts are not
+    recommended back.
+    """
     likes, exclude, article = data.get("likes"), data.get("exclude", []), data.get("article", {})
-    if not isinstance(likes, list) or not 1 <= len(likes) <= 20 or not all(isinstance(x, dict) for x in likes):
+    if not isinstance(likes, list) or len(likes) > 20 or not all(isinstance(x, dict) for x in likes):
         raise ApiError(400, "likes 需要是 1 至 20 句收藏的话。")
     if not isinstance(exclude, list) or len(exclude) > 300 or not all(isinstance(x, str) and len(x) <= 2048 for x in exclude):
         raise ApiError(400, "exclude 需要是已打开文章的网址列表。")
     if not isinstance(article, dict):
         raise ApiError(400, "article 需要是 JSON 对象。")
     likes = [{"text": field(like, "text", 1200, required=True), "title": field(like, "title", 300)} for like in likes]
+    tastes, collected = kanshan_oauth.tastes(session)
+    likes, exclude = likes + tastes[:max(0, 8 - len(likes))], [*exclude, *collected][:400]
+    if not likes:
+        raise ApiError(400, "likes 需要是 1 至 20 句收藏的话。")
     article = {key: field(article, key, limit) for key, limit in (("url", 2048), ("title", 300), ("author", 120))}
     item = kanshan_zhihu.recommend(likes, exclude, article)
     return [item] if item else []
@@ -438,14 +455,201 @@ def byte_range(header, size):
     return start, end
 
 
+# Authorization codes arrive in the callback's query; logs keep only the path.
+# Zhihu's callback answers at once with this page, which then asks us to finish
+# the login and goes back to the reader. Exchanging the code takes a moment, and
+# Zhihu can load the callback twice: a page that waits for the answer keeps the
+# session cookie, where a slow redirect would be dropped by the second load.
+LOGIN_PAGE = """<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>正在登录知乎…</title>
+<style>
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#121212;background:#f6f6f6}
+main{text-align:center;padding:2rem}
+.spin{width:2.6rem;height:2.6rem;margin:0 auto 1.1rem;border:.25rem solid #d3e4fd;border-top-color:#1772f6;border-radius:50%;animation:spin .8s linear infinite}
+p{margin:.2rem 0}.hint{color:#8590a6;font-size:.88rem}a{color:#1772f6}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+</style></head>
+<body><main role="status" aria-live="polite">
+<div class="spin" aria-hidden="true"></div>
+<p><strong>正在登录知乎…</strong></p>
+<p class="hint" id="hint">知乎确认之后，会自动回到看山书房。</p>
+<noscript><p class="hint"><a href="/home.html">回到首页</a></p></noscript>
+</main>
+<script>
+(async () => {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('authorization_code') || params.get('code') || '';
+  history.replaceState(null, '', location.pathname);
+  setTimeout(() => { document.getElementById('hint').textContent = '知乎响应有点慢，再等一下…'; }, 5000);
+  let next = '/home.html#zhihu-login-failed';
+  try {
+    const response = await fetch('/api/kanshan/oauth/finish', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code}),
+    });
+    const data = await response.json();
+    const back = typeof data.return === 'string' && /^\\/(?!\\/)/.test(data.return) ? data.return : '/home.html';
+    next = response.ok ? back : back + '#zhihu-login-failed';
+  } catch {}
+  location.replace(next);
+})();
+</script></body></html>
+"""
+
+
+SECRET_QUERY = re.compile(r"((?:authorization_code|code|access_token|app_key)=)[^&\s\"']+", re.I)
+
+
+# Requests that spend a paid quota (Poe, Doubao, Zhihu search), per client per minute.
+RATE_LIMITS = {"chat": 20, "transcribe": 20, "related": 30}
+RATE_WINDOW = 60
+
+
+class RateLimiter:
+    """A sliding window per (client, kind), so one visitor cannot drain the keys."""
+
+    def __init__(self, limits, window=RATE_WINDOW):
+        self.limits, self.window = dict(limits), window
+        self.hits, self.lock = {}, threading.Lock()
+
+    def wait(self, client, kind):
+        """0 if the request may go ahead, else the seconds until it may."""
+        limit = self.limits.get(kind)
+        if not limit:
+            return 0
+        now = time.monotonic()
+        with self.lock:
+            if len(self.hits) > 4096:
+                for key in [key for key, times in self.hits.items() if not times or times[-1] <= now - self.window]:
+                    del self.hits[key]
+            times = self.hits.setdefault((client, kind), deque())
+            while times and times[0] <= now - self.window:
+                times.popleft()
+            if len(times) >= limit:
+                return max(1, math.ceil(times[0] + self.window - now))
+            times.append(now)
+            return 0
+
+
 class ReaderHandler(BaseHTTPRequestHandler):
     def setup(self):
         super().setup()
         self.connection.settimeout(30)
 
-    def reply_json(self, status, data):
+    def log_message(self, format, *args):
+        super().log_message("%s", SECRET_QUERY.sub(r"\1[redacted]", format % args))
+
+    def cookie(self, name):
+        try:
+            jar = SimpleCookie(self.headers.get("Cookie", ""))
+        except CookieError:
+            return ""
+        return jar[name].value if name in jar else ""
+
+    def set_cookie(self, name, value, max_age, path="/"):
+        flags = "; Secure" if kanshan_oauth.secure(self.server.public_origin) else ""
+        self.send_header("Set-Cookie", f"{name}={value}; Max-Age={max_age}; Path={path}; HttpOnly; SameSite=Lax{flags}")
+
+    def redirect(self, location, status=302, cookies=()):
+        self.send_response(status)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        # Keep the authorization code out of Referer headers and history.
+        self.send_header("Referrer-Policy", "no-referrer")
+        for cookie in cookies:
+            self.set_cookie(*cookie)
+        self.end_headers()
+
+    def oauth_get(self, path, query):
+        """知乎登录: start, callback, the signed-in user and their 近期收藏."""
+        origin = self.server.public_origin
+        if not kanshan_oauth.enabled(origin):
+            raise ApiError(404, "知乎登录还没有配置。")
+        if path == "/api/kanshan/oauth/login":
+            if self.headers.get("Sec-Fetch-Site") == "cross-site":
+                raise ApiError(403, "请在同一个阅读站点内发起登录。")
+            # Start on the host Zhihu will call back, so the marker cookie is there to read.
+            callback = urlsplit(kanshan_oauth.redirect_uri(origin))
+            if callback.netloc and self.headers["Host"].lower() != callback.netloc.lower():
+                self.redirect(f"{callback.scheme}://{callback.netloc}{self.path}")
+                return
+            return_to = (parse_qs(query).get("return") or [""])[0]
+            marker, authorize = kanshan_oauth.start_login(return_to, origin)
+            self.redirect(authorize, cookies=[(kanshan_oauth.LOGIN_COOKIE, marker, kanshan_oauth.LOGIN_TTL,
+                                               "/api/kanshan/oauth")])
+        elif path == kanshan_oauth.CALLBACK_PATH:
+            body = LOGIN_PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            # Keep the authorization code out of Referer headers.
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
+                             "style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; "
+                             "frame-ancestors 'none'")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+        elif path == "/api/kanshan/me":
+            user = kanshan_oauth.me(self.cookie(kanshan_oauth.SESSION_COOKIE))
+            self.reply_json(200, {"login": True, "user": user, "collections": kanshan_oauth.collections_enabled()})
+        elif path == "/api/kanshan/me/collections":
+            items = kanshan_oauth.collections(self.cookie(kanshan_oauth.SESSION_COOKIE))
+            self.reply_json(200, {"items": items})
+        else:
+            raise ApiError(404, "没有找到这个接口。")
+
+    def finish_login(self, data):
+        """The login page's request: exchange Zhihu's code and hand this browser its session."""
+        if not kanshan_oauth.enabled(self.server.public_origin):
+            raise ApiError(404, "知乎登录还没有配置。")
+        code = data.get("code")
+        cookies = [(kanshan_oauth.LOGIN_COOKIE, "", 0, "/api/kanshan/oauth")]
+        try:
+            session, lifetime, return_to = kanshan_oauth.finish_login(
+                self.cookie(kanshan_oauth.LOGIN_COOKIE), code if isinstance(code, str) and len(code) <= 1024 else "",
+                self.server.public_origin)
+            status, answer = 200, {"return": return_to}
+            cookies.append((kanshan_oauth.SESSION_COOKIE, session, lifetime))
+        except kanshan_oauth.OAuthError as exc:
+            self.log_message("知乎登录未完成: %s", exc)
+            status, answer = exc.status, {"error": str(exc), "return": getattr(exc, "return_to", None) or "/home.html"}
+        body = encode(answer).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for cookie in cookies:
+            self.set_cookie(*cookie)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def client(self):
+        """Who is asking: behind a hosting proxy, the address it saw (the last X-Forwarded-For hop)."""
+        if self.server.behind_proxy:
+            forwarded = [hop.strip() for hop in ",".join(self.headers.get_all("X-Forwarded-For", [])).split(",") if hop.strip()]
+            if forwarded:
+                return forwarded[-1]
+        return self.client_address[0]
+
+    def check_rate(self, kind):
+        wait = self.server.rate_limiter.wait(self.client(), kind)
+        if wait:
+            raise ApiError(429, f"请求有点频繁，请 {wait} 秒后再试。", retry_after=wait)
+
+    def reply_json(self, status, data, headers=()):
         body = encode(data).encode("utf-8")
         self.send_response(status)
+        for name, value in headers:
+            self.send_header(name, value)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -457,10 +661,17 @@ class ReaderHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             self.check_host()
-            path = self.path.partition("?")[0]
+            path, _, query = self.path.partition("?")
             if path == "/api/kanshan/status":
                 self.reply_json(200, {"chat": bool(os.environ.get("POE_API_KEY", "").strip()),
-                                      "related": kanshan_zhihu.is_configured()})
+                                      "related": kanshan_zhihu.is_configured(),
+                                      "login": kanshan_oauth.enabled(self.server.public_origin),
+                                      "voice": kanshan_voice.is_configured()})
+                return
+            if path.startswith("/api/kanshan/oauth/") or path in ("/api/kanshan/me", "/api/kanshan/me/collections"):
+                if self.command != "GET":
+                    raise ApiError(405, "请用 GET 访问。")
+                self.oauth_get(path, query)
                 return
             target = static_file(path)
             if not target:
@@ -495,10 +706,13 @@ class ReaderHandler(BaseHTTPRequestHandler):
                             break
                         self.wfile.write(chunk)
                         remaining -= len(chunk)
-        except ApiError as exc:
+        except (ApiError, kanshan_oauth.OAuthError) as exc:
             self.reply_json(exc.status, {"error": str(exc)})
         except FileNotFoundError:
             self.reply_json(404, {"error": "没有找到这个页面。"})
+        except ConnectionError:
+            # The browser stopped listening, as when a record is skipped mid-track.
+            pass
 
     do_HEAD = do_GET
 
@@ -534,11 +748,33 @@ class ReaderHandler(BaseHTTPRequestHandler):
         try:
             self.check_host()
             path = self.path.partition("?")[0]
-            if path not in ("/api/kanshan/chat", "/api/kanshan/related"):
+            if path not in ("/api/kanshan/chat", "/api/kanshan/related", "/api/kanshan/oauth/logout",
+                            "/api/kanshan/oauth/finish", "/api/kanshan/transcribe"):
                 raise ApiError(404, "没有找到这个接口。")
-            data = self.read_request(CHAT_BODY_LIMIT if path == "/api/kanshan/chat" else BODY_LIMIT)
+            limits = {"/api/kanshan/chat": CHAT_BODY_LIMIT, "/api/kanshan/transcribe": kanshan_voice.BODY_LIMIT + 64}
+            data = self.read_request(limits.get(path, BODY_LIMIT))
+            if path == "/api/kanshan/transcribe":
+                raw = kanshan_voice.clip(data)
+                self.check_rate("transcribe")
+                self.reply_json(200, {"text": kanshan_voice.transcribe(raw)})
+                return
+            if path == "/api/kanshan/oauth/finish":
+                self.finish_login(data)
+                return
+            if path == "/api/kanshan/oauth/logout":
+                kanshan_oauth.end(self.cookie(kanshan_oauth.SESSION_COOKIE))
+                body = encode({"user": None}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.set_cookie(kanshan_oauth.SESSION_COOKIE, "", 0)
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self.check_rate("related" if path == "/api/kanshan/related" else "chat")
             if path == "/api/kanshan/related" and "likes" in data:
-                answer = {"items": blind_box(data)}
+                answer = {"items": blind_box(data, self.cookie(kanshan_oauth.SESSION_COOKIE))}
             elif path == "/api/kanshan/related" and "sentence" in data:
                 # 找相关讨论: a sentence from the book, and the article to leave out of the results.
                 article = data.get("article", {})
@@ -554,19 +790,24 @@ class ReaderHandler(BaseHTTPRequestHandler):
             else:
                 answer = chat(data)
             self.reply_json(200, answer)
-        except (ApiError, kanshan_zhihu.SearchError) as exc:
-            self.reply_json(exc.status, {"error": str(exc)})
+        except (ApiError, kanshan_zhihu.SearchError, kanshan_voice.VoiceError) as exc:
+            retry = getattr(exc, "retry_after", None)
+            self.reply_json(exc.status, {"error": str(exc)}, [("Retry-After", str(retry))] if retry else ())
         except TimeoutError:
             self.reply_json(408, {"error": "读取请求超时，请重试。"})
-        except (BrokenPipeError, ConnectionResetError):
+        except ConnectionError:
+            # The page went away first, as the first of two callback loads does.
             pass
         except Exception:
             self.log_error("Internal error in reader API")
             self.reply_json(500, {"error": "服务暂时无法完成请求，请查看服务端状态。"})
 
 
-def make_server(bind="127.0.0.1", port=8746, origin=None):
+def make_server(bind="127.0.0.1", port=8746, origin=None, limits=RATE_LIMITS):
     server = ThreadingHTTPServer((bind, port), ReaderHandler)
+    server.rate_limiter = RateLimiter(limits)
+    # Hosts such as Railway put their proxy in front and say who asked in X-Forwarded-For.
+    server.behind_proxy = bool(origin or os.environ.get("RAILWAY_ENVIRONMENT"))
     port = server.server_port
     hosts = {"localhost", "127.0.0.1"}
     address = ipaddress.ip_address(server.server_address[0])
@@ -587,6 +828,13 @@ def make_server(bind="127.0.0.1", port=8746, origin=None):
             raise ValueError("--origin 需要完整站点地址，例如 https://reader.example.org") from None
         server.allowed_hosts.add(site.netloc.lower())
         server.allowed_origins.add(f"{site.scheme}://{site.netloc}".lower())
+    # The page Zhihu calls back must be served here too.
+    callback = urlsplit(kanshan_oauth.redirect_uri(None))
+    if callback.scheme in ("https", "http") and callback.netloc:
+        server.allowed_hosts.add(callback.netloc.lower())
+        server.allowed_origins.add(f"{callback.scheme}://{callback.netloc}".lower())
+    # Where Zhihu calls back when ZHIHU_OAUTH_REDIRECT_URI is not set.
+    server.public_origin = origin.rstrip("/") if origin else f"http://127.0.0.1:{port}"
     return server
 
 
@@ -597,20 +845,106 @@ def ask_if_missing(variable):
             os.environ[variable] = value
 
 
+# Keys typed once with --save-keys live in the system's credential store
+# (Windows Credential Manager, the macOS Keychain), encrypted for this user
+# and outside the project folder; later starts read them from there.
+SAVED_KEYS = ("POE_API_KEY", "ZHIHU_ACCESS_SECRET", "ZHIHU_OAUTH_APP_ID", "ZHIHU_OAUTH_APP_KEY", "DOUBAO_API_KEY")
+KEYRING_SERVICE = "kanshan-reader"
+
+
+def credential_store():
+    try:
+        import keyring
+    except ImportError:
+        return None
+    return keyring
+
+
+def load_saved_keys():
+    """Fill in the keys the environment lacks; a value already set always wins."""
+    store, loaded = credential_store(), []
+    if store is None:
+        return loaded
+    for name in SAVED_KEYS:
+        if os.environ.get(name, "").strip():
+            continue
+        try:
+            value = (store.get_password(KEYRING_SERVICE, name) or "").strip()
+        except Exception:  # no usable backend, e.g. on a server
+            break
+        if value:
+            os.environ[name] = value
+            loaded.append(name)
+    return loaded
+
+
+def save_keys():
+    """Ask privately for each key and keep it in the credential store."""
+    store = credential_store()
+    if store is None:
+        raise SystemExit("保存密钥需要 keyring：python -m pip install keyring")
+    for name in SAVED_KEYS:
+        saved = store.get_password(KEYRING_SERVICE, name)
+        hint = "Enter 保留已存的，输入 - 删除" if saved else "Enter 跳过"
+        value = getpass(f"{name} (hidden; {hint}): ").strip()
+        if value == "-":
+            if saved:
+                store.delete_password(KEYRING_SERVICE, name)
+        elif value:
+            store.set_password(KEYRING_SERVICE, name, value)
+
+
+def forget_keys():
+    store, removed = credential_store(), []
+    for name in SAVED_KEYS if store else ():
+        try:
+            if store.get_password(KEYRING_SERVICE, name) is not None:
+                store.delete_password(KEYRING_SERVICE, name)
+                removed.append(name)
+        except Exception:
+            break
+    return removed
+
+
 def main():
+    # Hosts such as Railway give the port in PORT and the public domain in RAILWAY_PUBLIC_DOMAIN.
+    railway = os.environ.get("RAILWAY_PUBLIC_DOMAIN", "").strip()
+    hosted = bool(railway or os.environ.get("RAILWAY_ENVIRONMENT"))
     parser = argparse.ArgumentParser(description="Start the Kanshan reader and its AI endpoints")
-    parser.add_argument("--bind", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8746)
-    parser.add_argument("--origin", help="External origin if served through a reverse proxy preserving Host")
+    parser.add_argument("--bind", default=os.environ.get("KANSHAN_BIND") or ("0.0.0.0" if hosted else "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT") or 8746))
+    parser.add_argument("--origin", default=os.environ.get("KANSHAN_ORIGIN") or ("https://" + railway if railway else None),
+                        help="External origin if served through a reverse proxy preserving Host")
     parser.add_argument("--ask-key", action="store_true", help="Prompt privately for a missing Poe key")
     parser.add_argument("--ask-zhihu", action="store_true", help="Prompt privately for a missing Zhihu secret")
+    parser.add_argument("--ask-oauth", action="store_true", help="Prompt privately for missing Zhihu OAuth credentials")
+    parser.add_argument("--save-keys", action="store_true",
+                        help="Type the keys once into the system credential store; later starts read them from there")
+    parser.add_argument("--forget-keys", action="store_true", help="Remove the saved keys and exit")
     args = parser.parse_args()
+    if args.forget_keys:
+        removed = forget_keys()
+        print("已删除保存的密钥：" + ("、".join(removed) if removed else "没有保存的密钥"))
+        return
+    if args.save_keys:
+        save_keys()
+    loaded = load_saved_keys()
+    if loaded:
+        print("已从系统凭据读取：" + "、".join(loaded), flush=True)
     if args.ask_key:
         ask_if_missing("POE_API_KEY")
     if args.ask_zhihu:
         ask_if_missing("ZHIHU_ACCESS_SECRET")
+    if args.ask_oauth:
+        ask_if_missing("ZHIHU_OAUTH_APP_ID")
+        ask_if_missing("ZHIHU_OAUTH_APP_KEY")
     with make_server(args.bind, args.port, args.origin) as server:
         print(f"Reading Assistant: {args.origin or 'http://' + args.bind + ':' + str(server.server_port)}/", flush=True)
+        if kanshan_oauth.enabled(server.public_origin):
+            callback = kanshan_oauth.redirect_uri(server.public_origin)
+            print(f"知乎登录：已启用，回调地址 {callback}", flush=True)
+            if urlsplit(callback).path != kanshan_oauth.CALLBACK_PATH:
+                print(f"注意：回调路径应为 {kanshan_oauth.CALLBACK_PATH}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

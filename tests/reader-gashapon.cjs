@@ -151,6 +151,52 @@ test('in a 职业装 at 300% and mirrored Kanshan runs to the knob dressed, and 
   } finally { await page.close(); }
 });
 
+test('signing in to Zhihu puts three gift capsules in the dome; signing out takes the rest away', async () => {
+  const page = await openBook({reducedMotion:'reduce'});
+  try {
+    const account = user => page.evaluate(user =>
+      document.dispatchEvent(new CustomEvent('ks:account', {detail:{enabled:true, user, collections:false}})), user);
+    const label = () => page.locator('.ks-gacha-machine').getAttribute('aria-label');
+    const draw = async () => {
+      await page.locator('.ks-gacha-machine').click();
+      await page.locator('.ks-gacha-capsule').waitFor({timeout:5000});
+      await page.locator('.ks-gacha-capsule').click();
+      await page.locator('.ks-gacha-slip').waitFor({timeout:4000});
+      return {meta:await page.locator('.ks-gacha-slip-meta').innerText(), text:await page.locator('.ks-gacha-slip-text').innerText(),
+        find:await page.locator('.ks-gacha-find').innerText()};
+    };
+    const keep = async () => {
+      await page.locator('.ks-gacha-keep').click();
+      await page.waitForFunction(() => window.KanshanGashapon.state === 'idle');
+    };
+    assert.match(await label(), /还没有收藏的句子/);
+    await account({name:'读者'});
+    assert.match(await label(), /登录礼物（还有 3 个）/);
+    const first = await draw();
+    assert.match(first.meta, /看山的登录礼物 · 还有 2 个/);
+    assert.equal(first.find, '去读这篇', 'a gift from another article offers to open it');
+    await keep();
+    await account({name:'读者'});
+    assert.match(await label(), /还有 2 个/, 'the same sign-in does not refill them');
+    const second = await draw();
+    assert.notEqual(second.text, first.text);
+    await keep();
+    await account(null);
+    assert.match(await label(), /还没有收藏的句子/, 'signing out takes the rest away');
+    await account({name:'读者'});
+    assert.match(await label(), /还有 3 个/, 'the next sign-in brings three again');
+    for (const left of ['还有 2 个', '还有 1 个']) {
+      assert.match((await draw()).meta, new RegExp(left));
+      await keep();
+    }
+    const last = await draw();
+    assert.match(last.meta, /最后一个/);
+    await page.locator('.ks-gacha-find').click();
+    await page.waitForURL(url => url.searchParams.get('sample') === 'answer-2102915502440032022' && url.searchParams.get('reader') === '1');
+    assert.deepEqual(page.errors, []);
+  } finally { await page.close(); }
+});
+
 test('with reduced motion the capsule comes out without the errand, and Escape puts the slip away', async () => {
   const page = await openBook({sentences:saved, reducedMotion:'reduce'});
   try {

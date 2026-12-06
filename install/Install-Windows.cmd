@@ -20,7 +20,7 @@ for %%F in (src data music) do (
     robocopy "%sourceDir%\%%F" "%appDir%\%%F" /E /XJ /IS /IT /R:1 /W:1 /NJH /NJS /NFL /NDL /NP
     if errorlevel 8 goto :failed
 )
-robocopy "%sourceDir%\scripts" "%appDir%\scripts" kanshan_server.py kanshan_agent.md kanshan_zhihu.py /IS /IT /R:1 /W:1 /NJH /NJS /NFL /NDL /NP
+robocopy "%sourceDir%\scripts" "%appDir%\scripts" kanshan_server.py kanshan_agent.md kanshan_zhihu.py kanshan_oauth.py kanshan_voice.py /IS /IT /R:1 /W:1 /NJH /NJS /NFL /NDL /NP
 if errorlevel 8 goto :failed
 if not exist "%menuDir%\" mkdir "%menuDir%" || goto :failed
 rem Encode spaces, Chinese characters, and URI-reserved characters in the file URL.

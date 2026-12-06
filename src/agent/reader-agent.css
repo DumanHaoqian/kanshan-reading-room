@@ -139,22 +139,67 @@
 .ks-reader .ks-agent-retry { color: #315d94; text-decoration: underline; margin-left: 6px; padding: 3px; }
 .ks-agent-related .ks-zh-cards { margin-top: 6px; }
 .ks-agent-related p { margin: 2px 0 5px; }
-.ks-agent-form { flex: none; padding: 8px 12px; border-top: 1px solid #dce4eb; }
+/* The composer: a rounded card holding the text, with the paperclip and the
+   microphone at its foot and a round send button on the right. */
+.ks-agent-form { flex: none; padding: 4px 10px 10px; }
+.ks-agent-shortcuts { display: flex; gap: 6px; margin: 2px 2px 6px; }
+.ks-reader .ks-agent-shortcuts button {
+  min-height: 26px;
+  padding: 2px 10px;
+  border: 1px solid #d3dce8;
+  border-radius: 13px;
+  background: #fff;
+  color: #4a6382;
+  font: 12px/1.4 var(--ui);
+}
+.ks-reader .ks-agent-shortcuts button:hover:enabled { border-color: #a9bdd6; background: #f1f6fc; color: #234c80; }
+.ks-agent-composer {
+  padding: 8px 8px 6px 12px;
+  border: 1px solid #d3dce8;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 1px 2px #2a446608, 0 6px 18px -10px #2a446640;
+  transition: border-color .15s, box-shadow .15s;
+}
+.ks-agent-composer:focus-within { border-color: #9fb6d4; box-shadow: 0 0 0 3px #416b9b1f, 0 6px 18px -10px #2a446640; }
 .ks-agent-form textarea {
   display: block;
   width: 100%;
-  min-height: 44px;
-  margin: 0 0 5px;
-  padding: 4px;
+  min-height: 42px;
+  max-height: 140px;
+  margin: 0;
+  padding: 2px 4px 2px 0;
   resize: none;
+  field-sizing: content;
   border: 0;
-  border-radius: 4px;
-  outline-color: #4773ad;
+  outline: none;
   background: transparent;
-  color: #283a50;
-  font: 14px/1.5 var(--ui);
+  color: #22344a;
+  font: 14px/1.55 var(--ui);
 }
-.ks-agent-actions { display: flex; align-items: center; gap: 8px; }
+.ks-agent-form textarea::placeholder { color: #98a6b6; }
+.ks-agent-actions { display: flex; align-items: center; gap: 2px; margin-top: 4px; }
+.ks-agent-glyph {
+  width: 19px; height: 19px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.ks-reader .ks-agent-actions .ks-agent-icon {
+  width: 34px; height: 34px; min-height: 0; padding: 0;
+  border-radius: 50%;
+  color: #5d728b;
+}
+.ks-reader .ks-agent-actions .ks-agent-icon:hover:enabled { background: #edf2f8; color: #22446e; }
+.ks-reader .ks-agent-actions .ks-agent-icon[hidden] { display: none; }
+.ks-reader .ks-agent-actions .ks-agent-send {
+  width: 34px; height: 34px; min-height: 0; padding: 0;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #416b9b;
+  color: #fff;
+}
+.ks-reader .ks-agent-actions .ks-agent-send .ks-agent-glyph { stroke-width: 2.2; }
+.ks-reader .ks-agent-actions .ks-agent-send:hover:enabled { background: #2f5585; color: #fff; }
+.ks-reader .ks-agent-actions .ks-agent-send:disabled { opacity: 1; background: #dfe5ec; color: #fff; }
 .ks-agent-tray, .ks-agent-pictures { display: flex; gap: 7px; flex-wrap: wrap; }
 .ks-agent-tray { margin-bottom: 5px; padding-top: 3px; }
 .ks-agent-tray > span { position: relative; }
@@ -168,17 +213,30 @@
   position: absolute; right: -4px; top: -4px; width: 22px; height: 22px; padding: 0;
   border: 1px solid #b4c5d6; border-radius: 50%; background: #fff; color: #324a64; line-height: 1;
 }
-.ks-agent-file-note { margin: 0 0 4px; color: #5a4a32; font: 12px/1.5 var(--ui); }
-.ks-reader .ks-agent-actions button { min-height: 32px; padding: 4px; font-size: 12px; color: #436287; }
-.ks-reader .ks-agent-actions .ks-agent-send {
-  margin-left: auto;
-  padding: 4px 15px;
-  border-radius: 18px;
-  background: #416b9b;
-  color: white;
-  font-size: 13px;
+.ks-agent-file-note { margin: 6px 4px 0; color: #5a4a32; font: 12px/1.5 var(--ui); }
+/* 语音输入: the microphone turns red while it listens, with a ring that
+   swells with the voice and the time beside it; a spinner while Doubao reads it. */
+.ks-agent-spin { display: none; }
+.ks-reader .ks-agent-actions .ks-agent-voice.is-recording {
+  background: #d9472f; color: #fff;
+  box-shadow: 0 0 0 calc(2px + var(--ks-voice-level, 0) * 7px) #d9472f2e;
+  transition: box-shadow .1s linear;
 }
-.ks-reader .ks-agent-send:enabled:hover { background: #305584; }
+.ks-reader .ks-agent-actions .ks-agent-voice.is-recording:hover:enabled { background: #c23c26; color: #fff; }
+.ks-reader .ks-agent-actions .ks-agent-voice.is-busy { opacity: 1; color: #416b9b; }
+.ks-agent-voice.is-busy .ks-agent-mic { display: none; }
+.ks-agent-voice.is-busy .ks-agent-spin { display: block; animation: ks-agent-spin .8s linear infinite; }
+@keyframes ks-agent-spin { to { transform: rotate(360deg); } }
+.ks-agent-timer {
+  margin-left: 6px;
+  color: #c0412b;
+  font: 600 12px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.ks-agent-timer[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ks-agent-voice.is-busy .ks-agent-spin { animation-duration: 2.4s; }
+}
 @media (max-width: 700px) {
   .ks-agent-invite { width: min(218px, calc(100vw - 16px)); }
   .ks-agent-prompt { font-size: 14px; }

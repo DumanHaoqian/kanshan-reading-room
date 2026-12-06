@@ -53,6 +53,41 @@
   const machineButton = $('.ks-gacha-machine'), capsuleButton = $('.ks-gacha-capsule');
   const hint = $('.ks-gacha-hint'), slip = $('.ks-gacha-slip');
 
+  // ---- Login gifts -------------------------------------------------------------
+  // Each time a reader signs in with Zhihu, three capsules Kanshan picked from
+  // the library wait in the dome, ahead of the reader's own sentences. They are
+  // kept for this tab only and go when the reader signs out.
+  const giftKey = 'kanshan.gacha.gifts';
+  const giftPicks = [
+    { sample: 'answer-2106408412678460898', title: '为什么现在文科被贬得近乎“一文不值”？', author: '阿磊',
+      text: '吃饱了的人和快饿死的人在文科方面打擂，这本就不是一场公平比试。' },
+    { sample: 'answer-2108560765854798172', title: '为什么图像可以被压缩？', author: '叫我Alonzo就好了',
+      text: '既然决定图像内容变化的真实自由度远小于像素总数，对原始pixel space执行降维压缩便具备坚实的数学依据。' },
+    { sample: 'answer-2102915502440032022', title: '有哪些优秀耐玩的独立游戏？', author: 'Asher',
+      text: '端上一杯热茶，听着船舱里机械仪表盘的低鸣，在璀璨的土星光环里悠闲地敲石头、捡飞船残骸、跟路过的矿工聊天，一玩就是一个通宵。' },
+  ].map((pick, index) => ({ ...pick, id: 'gift:' + index, gift: true }));
+  let giftMemory = null;   // when this tab cannot use sessionStorage
+  function giftsLeft() {
+    let left = giftMemory;
+    try { left = JSON.parse(sessionStorage.getItem(giftKey)); } catch { /* use the in-memory copy */ }
+    return Array.isArray(left) ? giftPicks.filter((_, index) => left.includes(index)) : [];
+  }
+  function setGifts(left) {
+    giftMemory = left;
+    try {
+      if (left) sessionStorage.setItem(giftKey, JSON.stringify(left));
+      else sessionStorage.removeItem(giftKey);
+    } catch { /* the in-memory copy stands in */ }
+  }
+  function giftsGiven() {
+    try { return sessionStorage.getItem(giftKey) !== null; } catch { return giftMemory !== null; }
+  }
+  // What the dome holds: this round's saved sentences plus the gifts left.
+  function counts() {
+    const status = collection.status(), gifts = giftsLeft().length;
+    return { ...status, gifts, total: status.total + gifts, remaining: status.remaining + gifts };
+  }
+
   // ---- Sound -----------------------------------------------------------------
   // Everything is synthesised: filtered noise for plastic and paper, short
   // pitch sweeps for knocks and pops, two sine bells for the reveal.
@@ -403,7 +438,7 @@
   }
   function layout() {
     if (!ready) return;
-    unit = Math.min(matchMedia('(max-width: 700px)').matches ? 60 : 114, Math.max(56, petSize()));
+    unit = Math.min(matchMedia('(max-width: 700px), (max-height: 480px)').matches ? 60 : 114, Math.max(56, petSize()));
     root.style.setProperty('--ks-gacha-u', unit + 'px');
     const width = Math.round(stageWidth * unit), height = Math.round(stageHeight * unit);
     for (const renderer of [backRenderer, frontRenderer]) {
@@ -521,7 +556,7 @@
   // Match the dome to the capsules still waiting in this round.
   function syncDome(animated) {
     if (!ready) return;
-    const want = Math.min(maxDome, collection.status().remaining);
+    const want = Math.min(maxDome, counts().remaining);
     let added = false;
     while (domeCapsules.length < want) { addDomeCapsule(animated); added = true; }
     while (domeCapsules.length > want) removeDomeCapsule(false);
@@ -541,8 +576,9 @@
 
   // ---- Words -------------------------------------------------------------------
   function describe() {
-    const { total, remaining } = collection.status();
+    const { total, remaining, gifts } = counts();
     const text = !total ? '看山扭蛋机：还没有收藏的句子'
+      : gifts ? `看山扭蛋机：扭一次，打开看山的登录礼物（还有 ${gifts} 个）`
       : remaining ? `看山扭蛋机：扭一次，抽一句收藏的句子（这一轮还剩 ${remaining} 句）`
       : '看山扭蛋机：这一轮抽完了，再扭一次开始新一轮';
     machineButton.setAttribute('aria-label', text);
@@ -563,7 +599,7 @@
   async function turn() {
     if (!ready || busy) return;
     sound.ready();
-    const status = collection.status();
+    const status = counts();
     if (!status.total) {
       sound.boing();
       if (!reduceMotion.matches) {
@@ -586,7 +622,9 @@
       if (token !== run) return;
       await crank(runner, token);
       if (token !== run) return;
-      const drawn = collection.draw();
+      const gift = giftsLeft()[0];
+      if (gift) setGifts(giftsLeft().slice(1).map(left => giftPicks.indexOf(left)));
+      const drawn = gift ? { item: gift, ...counts() } : collection.draw();
       current = { item: drawn.item, status: drawn, color: colorOf(drawn.item.id), runner };
       runner?.stepBack(.6 * petSize());
       // He watches the capsule come out and roll.
@@ -609,7 +647,7 @@
   // The round is used up: a fresh batch pours into the dome.
   async function refill(token) {
     say('这一轮抽完了，开始新一轮！', 2000);
-    const count = Math.min(maxDome, collection.status().total);
+    const count = Math.min(maxDome, counts().total);
     sound.rattle(.9, 14);
     for (let i = 0; i < count; i++) addDomeCapsule(true);
     describe();
@@ -786,13 +824,18 @@
   function showSlip() {
     const { item, status } = current;
     slip.style.setProperty('--ks-gacha-color', current.color);
-    $('.ks-gacha-slip-meta').textContent = status.remaining
+    $('.ks-gacha-slip-meta').textContent = item.gift
+      ? (status.gifts ? `看山的登录礼物 · 还有 ${status.gifts} 个` : '看山的登录礼物 · 最后一个')
+      : status.remaining
       ? `第 ${status.round} 轮 · 这一轮还剩 ${status.remaining} 句`
       : `第 ${status.round} 轮 · 这一轮抽完了，下次开始新一轮`;
     $('.ks-gacha-slip-text').textContent = item.text;
     $('.ks-gacha-slip-source').textContent = '—— ' + (item.title ? `《${item.title}》` : '收藏的句子') + (item.author ? ' · ' + item.author : '');
     const find = $('.ks-gacha-find');
-    find.hidden = window.KanshanReaderSaved?.sampleId() !== item.sample;
+    const here = window.KanshanReaderSaved?.sampleId() === item.sample;
+    // A gift from another article offers to open it instead.
+    find.textContent = here || !item.gift ? '在书里找到这句' : '去读这篇';
+    find.hidden = !here && !item.gift;
     slip.hidden = false;
     root.dataset.state = 'reading';
     // Grow the card out of where the paper is.
@@ -862,7 +905,10 @@
   $('.ks-gacha-find').addEventListener('click', () => {
     const item = current?.item;
     keep().catch(report);
-    if (item) window.KanshanReaderSaved?.locate(item);
+    if (!item) return;
+    if (!item.gift) window.KanshanReaderSaved?.locate(item);
+    else if (window.KanshanReaderSaved?.sampleId() === item.sample) window.KanshanReaderSources?.locate(item.text);
+    else location.href = 'index.html?sample=' + encodeURIComponent(item.sample) + '&reader=1';
   });
   // Escape puts the slip away instead of leaving the reader.
   reader.addEventListener('cancel', event => {
@@ -895,6 +941,11 @@
     } else if (detail.type === 'close') {
       if (ready) reset();
     }
+  });
+  document.addEventListener('ks:account', ({ detail }) => {
+    if (detail?.user) { if (!giftsGiven()) setGifts(giftPicks.map((_, index) => index)); }
+    else if (detail?.enabled) setGifts(null);
+    if (ready && !busy) syncDome(true);
   });
   document.addEventListener('ks:appearance', () => requestAnimationFrame(layout));
   addEventListener('resize', () => {

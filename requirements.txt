@@ -1,0 +1,2 @@
+# The reading service uses only the Python standard library (3.10+).
+# This file tells hosts such as Railway to build a Python app.

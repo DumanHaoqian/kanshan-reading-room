@@ -23,7 +23,7 @@ copy_site() {
     done
     cp "$source_dir/index.html" "$source_dir/home.html" "$1/"
     mkdir -p "$1/scripts"
-    for name in kanshan_server.py kanshan_agent.md kanshan_zhihu.py; do
+    for name in kanshan_server.py kanshan_agent.md kanshan_zhihu.py kanshan_oauth.py kanshan_voice.py; do
         cp "$source_dir/scripts/$name" "$1/scripts/" || return 1
     done
 }

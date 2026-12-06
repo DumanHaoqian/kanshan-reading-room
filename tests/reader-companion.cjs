@@ -466,7 +466,7 @@ test('Kanshan\'s menu, his break and page turns work without disrupting book con
     await expectOutsideText(page, '.ks-pet-button');
     await pet.click();
     assert.ok(await settings.isVisible());
-    assert.equal(await settings.locator('.ks-pet-heading').innerText(), '看山陪读');
+    assert.equal(await settings.locator('.ks-pet-heading').innerText(), '看山书房');
     assert.equal(await settings.getByRole('button', { name: /安静模式|预览提醒|专注提醒|接着读|考考我|陪我歇一下/ }).count(), 0);
     await page.keyboard.press('ArrowRight');
     assert.equal(await counter.textContent(), first);

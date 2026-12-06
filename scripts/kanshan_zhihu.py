@@ -202,8 +202,14 @@ def _words(text):
 
 
 def _page(url):
+    """One key per post. An answer is the same post with or without its question
+    in the path, as Zhihu's collections and search write it differently."""
     key = _article_key(url)
-    return (key[0].removeprefix("www."), key[1]) if key else None
+    if not key:
+        return None
+    host, path = key[0].removeprefix("www."), key[1]
+    answer = re.search(r"/answer/[0-9]+$", path)
+    return (host, answer.group(0)) if answer else (host, path)
 
 
 def _kind(url):

@@ -11,20 +11,29 @@ const entry = new URL(process.argv[2] || 'http://127.0.0.1/index.html');
 entry.searchParams.set('sample', 'd-opsd');
 let browser;
 before(async () => {
-  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  // A fake microphone (a steady tone) for 语音输入, granted without a prompt.
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 });
 after(async () => { await browser?.close(); });
 
-async function fixture({width = 390, evidenceFor, chatError, chatReply} = {}) {
+async function fixture({width = 390, evidenceFor, chatError, chatReply, chatDelay = 0, voice} = {}) {
   const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width, height: 710 } });
-  const calls = [];
+  await context.grantPermissions(['microphone'], {origin: entry.origin});
+  const calls = [], clips = [];
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.origin !== entry.origin) return route.abort();
-    if (url.pathname === '/api/kanshan/status') return route.fulfill({json:{chat:true, related:false}});
+    if (url.pathname === '/api/kanshan/status') return route.fulfill({json:{chat:true, related:false, voice:!!voice}});
+    if (url.pathname === '/api/kanshan/transcribe' && voice) {
+      clips.push(route.request().postDataJSON().audio);
+      const answer = voice(clips.length);
+      return route.fulfill(answer.error ? {status:answer.status || 502, json:{error:answer.error}} : {json:{text:answer.text}});
+    }
     if (url.pathname === '/api/kanshan/chat') {
       const payload = route.request().postDataJSON();
       calls.push(payload);
+      if (payload.mode === 'chat' && chatDelay) await new Promise(resolve => setTimeout(resolve, chatDelay));
       const error = chatError?.(payload);
       if (error) return route.fulfill({status:502, json:{error}});
       const reply = payload.mode === 'invite' ? '为什么模型要观察自己的采样过程？' : chatReply || '已收到这次提问。';
@@ -42,7 +51,7 @@ async function fixture({width = 390, evidenceFor, chatError, chatReply} = {}) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
-  return {context, page, calls};
+  return {context, page, calls, clips};
 }
 
 async function openBook(page, url = entry.href) {
@@ -188,6 +197,107 @@ test('an invitation uses the full article and later questions resume the saved c
   } finally { await context.close(); }
 });
 
+test('a sent question leaves the box at once, and comes back to it if sending fails', async () => {
+  let fail = false;
+  const {context, page} = await fixture({chatDelay:600, chatError: payload => fail && payload.mode === 'chat' && '模型暂时不可用。'});
+  try {
+    await openBook(page);
+    await page.locator('.ks-agent-invite').waitFor();
+    await page.locator('.ks-agent-answer').click();
+    const panel = page.locator('.ks-agent-panel');
+    const field = panel.getByRole('textbox');
+    await field.fill('好的，谢谢你');
+    await field.press('Enter');
+    await panel.locator('.ks-agent-message').filter({hasText:'好的，谢谢你'}).waitFor();
+    assert.equal(await field.inputValue(), '', 'the box is empty while Kanshan reads it');
+    await panel.locator('.ks-agent-message').filter({hasText:'已收到这次提问。'}).waitFor();
+    assert.equal(await field.inputValue(), '');
+    fail = true;
+    await field.fill('再问一个');
+    await field.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.ks-agent-panel textarea').value === '');
+    await page.waitForFunction(() => document.querySelector('.ks-agent-panel textarea').value === '再问一个', null, {timeout:5000});
+    // Reopening the book keeps the unsent question as the draft.
+    await openBook(page);
+    await page.locator('.ks-pet-button').click();
+    await page.locator('.ks-pet-chat').click();
+    assert.equal(await field.inputValue(), '再问一个');
+  } finally { await context.close(); }
+});
+
+test('语音: one press records, the next puts the recognised words in the box; a failure says why', async () => {
+  const {context, page, clips} = await fixture({voice: n => n === 1 ? {text:'第二段讲的是什么'} : {status:503, error:'豆包语音拒绝了密钥。'}});
+  try {
+    await openBook(page);
+    await page.locator('.ks-agent-answer').click();
+    const panel = page.locator('.ks-agent-panel'), field = panel.getByRole('textbox');
+    const mic = panel.locator('.ks-agent-voice'), note = panel.locator('.ks-agent-file-note');
+    await mic.waitFor();
+    await field.fill('请问：');
+    await mic.click();
+    await page.waitForFunction(() => document.querySelector('.ks-agent-voice').getAttribute('aria-label') === '结束录音');
+    assert.equal(await mic.getAttribute('aria-pressed'), 'true');
+    assert.match(await panel.locator('.ks-agent-timer').textContent(), /^0:0[0-9]$/, 'the time shows beside the microphone');
+    await page.waitForTimeout(1300);
+    await mic.click();
+    await page.waitForFunction(() => document.querySelector('.ks-agent-panel textarea').value === '请问：第二段讲的是什么');
+    assert.equal(await mic.getAttribute('aria-label'), '语音输入');
+    assert.equal(await mic.getAttribute('aria-pressed'), 'false');
+    assert.ok(await panel.locator('.ks-agent-timer').isHidden());
+    assert.ok(await note.isHidden());
+    // The clip is a 16 kHz mono WAV of about the time recorded.
+    const clip = Buffer.from(clips[0], 'base64');
+    assert.equal(clip.toString('latin1', 0, 4) + clip.toString('latin1', 8, 12), 'RIFFWAVE');
+    assert.equal(clip.readUInt16LE(22), 1);
+    assert.equal(clip.readUInt32LE(24), 16000);
+    const seconds = (clip.length - 44) / 32000;
+    assert.ok(seconds > 1 && seconds < 3, `recorded ${seconds}s`);
+    // The words are an ordinary draft: kept, and sendable.
+    assert.equal(await panel.locator('.ks-agent-send').isEnabled(), true);
+    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith('kanshan.agent.v1.')
+      && JSON.parse(localStorage.getItem(key)).draft === '请问：第二段讲的是什么'));
+    await mic.click();
+    await page.waitForTimeout(700);
+    await mic.click();
+    await note.filter({hasText:'豆包语音拒绝了密钥。'}).waitFor();
+    assert.equal(await field.inputValue(), '请问：第二段讲的是什么', 'a failed clip leaves the box as it was');
+    assert.equal(await mic.getAttribute('aria-label'), '语音输入');
+    // Closing the chat mid-recording stops the microphone without sending anything.
+    await mic.click();
+    await page.waitForFunction(() => document.querySelector('.ks-agent-voice').getAttribute('aria-label') === '结束录音');
+    await panel.locator('.ks-agent-close').click();
+    await page.waitForTimeout(300);
+    assert.equal(clips.length, 2);
+    assert.equal(await mic.getAttribute('aria-label'), '语音输入');
+  } finally { await context.close(); }
+});
+
+test('the composer names its icon buttons: a paperclip for pictures, a round send button', async () => {
+  const {context, page} = await fixture({voice: () => ({text:''})});
+  try {
+    await openBook(page);
+    await page.locator('.ks-agent-answer').click();
+    const panel = page.locator('.ks-agent-panel');
+    await panel.getByRole('button', {name:'语音输入'}).waitFor();
+    const send = panel.getByRole('button', {name:'发送'});
+    assert.ok(await panel.getByRole('button', {name:'上传图片'}).isVisible());
+    assert.ok(await send.isDisabled(), 'nothing to send yet');
+    await panel.getByRole('textbox').fill('你好');
+    assert.ok(await send.isEnabled());
+    for (const name of ['继续阅读', '延伸阅读']) assert.ok(await panel.getByRole('button', {name}).isVisible());
+  } finally { await context.close(); }
+});
+
+test('语音 stays hidden while the server has no Doubao key', async () => {
+  const {context, page} = await fixture();
+  try {
+    await openBook(page);
+    await page.locator('.ks-agent-answer').click();
+    await page.locator('.ks-agent-panel .ks-agent-send').waitFor();
+    assert.ok(await page.locator('.ks-agent-voice').isHidden());
+  } finally { await context.close(); }
+});
+
 test('after a chat, a tap on Kanshan still opens his menu, and the menu brings the chat back', async () => {
   const {context, page} = await fixture({width: 1100});
   try {
@@ -203,7 +313,7 @@ test('after a chat, a tap on Kanshan still opens his menu, and the menu brings t
     await pet.click();
     await chat.waitFor({state:'hidden'});
     // ... and from then on opens his menu, not the chat.
-    assert.equal(await pet.getAttribute('aria-label'), '看山陪读');
+    assert.equal(await pet.getAttribute('aria-label'), '看山书房');
     await pet.click();
     await menu.waitFor();
     assert.ok(await menu.getByRole('button', {name: '运动一下'}).isVisible(), 'the menu, not the chat');

@@ -54,7 +54,7 @@ window.KANSHAN_MUSIC = [
     "original": "Clair de Lune, Suite bergamasque",
     "artist": "Claude Debussy（克劳德·德彪西）",
     "scene": "人文漫读 & 夜间模式",
-    "summary": "印象派音乐最具代表性的独奏钢琴名篇，灵感源自魏尔伦诗作《月光》。晶莹流动的琶音如月色倾泻，与“看山陪读”书页顶部的月亮深色纸面模式天然契合，最适合夜晚静读散文、故事与年度总结。",
+    "summary": "印象派音乐最具代表性的独奏钢琴名篇，灵感源自魏尔伦诗作《月光》。晶莹流动的琶音如月色倾泻，与“看山书房”书页顶部的月亮深色纸面模式天然契合，最适合夜晚静读散文、故事与年度总结。",
     "audio": "music/05-德彪西-月光_Clair_de_Lune.mp3",
     "cover": "music/covers/05-德彪西-月光_Clair_de_Lune.jpg",
     "credit": "File:Clair de lune (Claude Debussy) Suite bergamasque.ogg (Public domain) — Claude Debussy",

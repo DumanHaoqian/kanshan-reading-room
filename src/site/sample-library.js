@@ -197,7 +197,7 @@
   }
 
   function renderArticle(sample) {
-    document.title = sample.title + ' · 看山陪读';
+    document.title = sample.title + ' · 看山书房';
     document.body.classList.add('sample-view');
     document.querySelector('.scroll-title').textContent = sample.title;
     const brand = document.querySelector('.topbar .brand');

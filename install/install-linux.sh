@@ -22,7 +22,7 @@ escaped=$(printf '%s' "$app/index.html" | sed 's/[\`"$\\]/\\&/g; s/\\/\\\\/g; s/
 cat > "$desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=看山陪读
+Name=看山书房
 Exec=xdg-open "$escaped"
 Icon=web-browser
 Terminal=false

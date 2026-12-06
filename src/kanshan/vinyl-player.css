@@ -512,6 +512,15 @@
   .ks-vinyl[data-place="reader"] .ks-vinyl-panel { top: calc(var(--ks-vinyl-top, 0px) + 8px); }
   .ks-vinyl[data-place="page"] .ks-vinyl-panel { top: auto; bottom: 10px; max-height: calc(100dvh - 80px); transform-origin: 30px 100%; }
 }
+/* A phone on its side: the deck shrinks into the top bar, where the product
+   name was, so it never sits on the book. */
+@media (min-width: 701px) and (max-height: 480px) {
+  .ks-reader .ks-product { display: none; }
+  .ks-vinyl.ks-vinyl[data-place="reader"] { top: 2px; left: 92px; }
+  .ks-vinyl.ks-vinyl[data-place="reader"] .ks-vinyl-mini { padding: 3px 5px 5px; border-radius: 10px; font-size: 1.6px; }
+  .ks-vinyl-mini-note { font-size: 9px; right: 2px; }
+  .ks-vinyl[data-place="reader"] .ks-vinyl-panel { position: fixed; left: 8px; top: 8px; width: min(316px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); }
+}
 @media (prefers-reduced-motion: reduce) {
   .ks-vinyl-arm, .ks-vinyl-mini, .ks-vinyl-play, .ks-vinyl-led { transition: none; }
   .ks-vinyl[data-playing="true"] .ks-vinyl-mini-note { animation: none; opacity: .85; }

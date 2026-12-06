@@ -51,6 +51,13 @@ class RecommendTest(unittest.TestCase):
         self.assertEqual({first["url"], second["url"]}, {OPENED["url"], EXPLAINER["url"]})
         self.assertIsNone(third)
 
+    def test_an_answer_is_excluded_whichever_way_its_url_is_written(self):
+        # Zhihu's collections list answers as /answer/<id>; its search adds the question.
+        with patch.object(search, "search_related", return_value=[OPENED, EXPLAINER]):
+            best = search.recommend(LIKED, exclude=["https://www.zhihu.com/answer/22", "https://zhihu.com/answer/21/"],
+                                    article=ARTICLE)
+        self.assertIsNone(best, "both answers were already collected")
+
     def test_searches_only_the_newest_likes_and_needs_at_least_one(self):
         likes = [{"text": f"第{i}句喜欢的话，讲的是模型微调与遗忘的关系。"} for i in range(6)]
         with patch.object(search, "search_related", return_value=[EXPLAINER]) as lookup:

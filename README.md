@@ -1,138 +1,273 @@
-# 看山陪读 · Reading Assistant
+<div align="center">
 
-从知乎风格的推荐首页选一篇文章，点正文右下角的刘看山，就能从正在读的段落进入双页阅读，调整字号、查看重点，或用阅读尺一句一句地读。
+<img src="docs/readme/banner.webp" alt="看山书房 · 知乎长文沉浸伴读 —— 看山不是山团队 · 知乎黑客松参赛作品" width="100%">
 
-**[下载离线包 · Reading-Assistant.zip](https://github.com/DumanHaoqian/Reading-Assistant/releases/latest/download/Reading-Assistant.zip)**　·　[查看版本记录](https://github.com/DumanHaoqian/Reading-Assistant/releases)
+<br>
 
-## 第一次使用
+[![知乎黑客松参赛作品](https://img.shields.io/badge/%E7%9F%A5%E4%B9%8E%E9%BB%91%E5%AE%A2%E6%9D%BE-%E5%8F%82%E8%B5%9B%E4%BD%9C%E5%93%81-1772f6?style=flat-square)](https://hackathon-s3.event.zhihu.com/)
+[![Tests](https://img.shields.io/github/actions/workflow/status/DumanHaoqian/Reading-Assistant/test.yml?branch=main&label=tests&style=flat-square)](https://github.com/DumanHaoqian/Reading-Assistant/actions/workflows/test.yml)
+![自动化测试 182 个](https://img.shields.io/badge/%E8%87%AA%E5%8A%A8%E5%8C%96%E6%B5%8B%E8%AF%95-182%20%E4%B8%AA-2ea44f?style=flat-square)
+![离线长文 204 篇](https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E9%95%BF%E6%96%87-204%20%E7%AF%87-0f766e?style=flat-square)
+![Python 3.10+ · 仅标准库](https://img.shields.io/badge/Python-3.10%2B%20%C2%B7%20%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-3776ab?style=flat-square)
+![前端 原生 JS · 零构建](https://img.shields.io/badge/%E5%89%8D%E7%AB%AF-%E5%8E%9F%E7%94%9F%20JS%20%C2%B7%20%E9%9B%B6%E6%9E%84%E5%BB%BA-c99a2e?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6b7280?style=flat-square)](LICENSE)
 
-1. 将 ZIP 保存到电脑。Windows 右键选「全部解压」，macOS 双击解压，Linux 选「提取到此处」。
-2. 打开解压出的 `Reading-Assistant` 文件夹，双击 **`index.html`**。只要有现代浏览器就能运行，无需安装 Node.js、Python，无需知乎账号或 API Key。
-3. 在推荐页点「阅读全文」原地展开，或点标题进入正文页。v0.3.0 新增 100 篇，推荐列表累计收录 **200 篇**（158 篇回答、42 篇专栏）。列表中也保留了 D-OPSD 技术回答、苏洋《2022 岁末总结》、ATR 双语文章和鲁迅《我们现在怎样做父亲》四篇原有样本。正文页左上角的知乎标志可以带你回到推荐首页。
-4. 在正文页点右下角的**陪读**进入书页。左页书眉显示文章名，右页显示作者。拖动页码旁的进度条可以跳页，也可以用 **← / →** 翻页、**− / +** 调字号。任何样式下都可以按 **↑ / ↓** 逐句阅读。「返回原文」会回到对应段落。
-5. 在书页点**刘看山 → 设置刘看山**。「换装」里有 13 套造型：**原皮**和 12 套职业装（旅行者、化学博士、甜点师、街头艺术家、建筑师、工程师、银行家、游戏达人、画家、DJ、花农、刘大夫），点缩略图立即换上，当前穿着的那套带 ✓；窗口矮时服装列表可以滚动，右上角 × 随时关闭。捧书翻页、吹泡泡、跑步、扭蛋机和阅读盲盒都穿着同一套衣服，跑到一半换装也不会打断。看山默认 150%、朝左站，用 **− / +** 每次调整 25 个百分点（75%–300%），点**左右镜像**切换朝向。选好的穿搭会自动保存，回到原文、推荐首页或打开其他文章时都会沿用。要换一篇文章，回到原文页点「样本」，按标题或作者搜索。
+**把一篇知乎长文，翻成一本有人陪你读的书。**
 
-共 **204 篇**可离线阅读。推荐流的 200 篇保留了正文中 842 处插图；配图、封面及桌宠动画都从本地加载。作者主页、原站搜索等外部链接需要联网。可用 `index.html?sample=d-opsd` 直接进入技术回答，或加上 `&reader=1` 直接打开双页陪读。
+[**下载离线包**](https://github.com/DumanHaoqian/Reading-Assistant/releases/latest/download/Reading-Assistant.zip) &nbsp;·&nbsp;
+[功能一览](#features) &nbsp;·&nbsp;
+[快速开始](#quick-start) &nbsp;·&nbsp;
+[技术架构](#architecture) &nbsp;·&nbsp;
+[使用手册](docs/USER_GUIDE.md) &nbsp;·&nbsp;
+[团队](#team)
 
-在推荐页、正文页和双页陪读中，行内公式、独立公式和表格中的公式都支持离线排版。可打开《如何评价基于流的生成模型？以及与GAN，VAE的差异？》，对照查看两种阅读布局里的分式和上下标。
+</div>
 
-## 在书页里选阅读样式
+<br>
 
-书页顶部依次是 **原文**、**阅读尺**、**词首色块**、**彩字批注**，每个按钮前有一个小图标，画出它对书页做的事。第一次进入使用浅色纸面的**彩字批注**，之后沿用当前浏览器里上次的选择。四个选项互斥，一次只能选一个。选 **阅读尺** 时书页显示原文排版，再铺上阅读尺的色带。
+<p align="center">
+  <img src="docs/readme/hero.webp" alt="在知乎文章页点「陪读」，正在读的段落翻成双页书本，再往后翻两页" width="100%">
+  <br>
+  <sub>在文章页点右下角的<b>陪读</b>，正在读的那一段直接翻成双页书本，刘看山捧着书陪在一旁。</sub>
+</p>
 
-| 样式 | 书页效果 |
+## 我们想解决的问题
+
+知乎上最有价值的内容，常常是几千字、带公式和插图的长回答。可它们挤在信息流里：一屏一屏往下划，读到一半走神就找不回位置，看不懂没人可问，读完转头就忘，也不知道下一篇读什么。
+
+**看山书房**把知乎长文从信息流里请出来，放进一本书里，再请刘看山当你的读书搭子：
+
+| 读长文时的难处 | 看山书房的做法 |
 | --- | --- |
-| 原文 | 依照作者的排版阅读，关闭整页辅助标注。 |
-| 词首色块 | 中文词首一半、英文词首三成加粗并放大到 1.1 倍，重点短语铺底色。 |
-| 彩字批注 | 青色标概念，赭金色标观点或结果，玫瑰色标条件或限制。关键短语稍大，条件和限制下有波浪线。 |
+| 信息流里没有读书的节奏 | **双页书本**排版，字号随调随重排；**四种阅读样式**按读法切换 |
+| 走神、跳行、找不回读到哪 | **阅读尺**一句一句往下走，换字号、换设备也能对准那一句 |
+| 看不懂没人问，AI 的话又不敢全信 | 刘看山**读过全文**再和你聊，引用能**一键回到原文**核对 |
+| 读完就忘，不知道下一篇读什么 | 收藏句子，**扭蛋机**抽出来重温，**阅读盲盒**照你的口味挑下一篇 |
 
-两种辅助样式的所有标注都默认开启，没有单独的设置面板。
+<a id="features"></a>
 
-顶部的月亮按钮可手动切换深浅纸面，两种辅助样式分别记住配色。书页根据字号变化重新分页，并对准原来的阅读位置。整页标注在本地生成，使用中文分词、随书提供的关键词和句内规则。数学公式、表格和代码保留原排版。
+## 功能一览
 
-## 边读边听：左上角的伴读唱机
+### 📖 双页书本 · 四种阅读样式
 
-正文页和双页陪读的左上角有一台小唱机。点它展开完整唱机：唱片封面、曲名、场景标签，下面是 **陪读导听** 简介。
+同一页书，四种读法，在顶栏一键切换，互不打架。标注全部在本地生成（中文分词 + 随书关键词 + 句内规则），不调用模型，离线也有；公式、表格和代码保留原排版。
 
-- **播放 / 暂停**：唱臂落到唱片上，唱片转到 33⅓ 转；暂停时唱臂抬起，唱片慢慢停下。随着曲子播放，唱针会一点点移向唱片中心。拖动进度条可以跳到任意位置。
-- **上一首 / 下一首 / 选曲**：换歌时旧唱片滑出，新唱片落到转盘上。**选曲** 列出 10 首，按「深度专注 · 硬核长文」「人文漫读 & 夜间模式」「轻松扫读 & 陪读小憩」分组。一首放完自动接下一首。
-- **音量**：拖动滑块或点喇叭静音。
-- 上次的曲目、音量、是否展开都记在当前浏览器。刷新后不会自动播放，点一下才开始；首次播放前不下载任何音频。
-- 点 **‹** 或按 **Esc** 收起成小唱机（不会关掉书页）；点唱机以外的地方也会收起，音乐照常播放。进出双页陪读时音乐不中断，深色纸面下唱机也换成深色。
-- 手机上，双页陪读里的小唱机在顶栏「知乎」旁边，正文页里在左下角。开启系统「减少动态效果」时唱片不转，唱臂直接落下。
+<img src="docs/readme/styles.webp" alt="原文、阅读尺、词首色块、彩字批注四种阅读样式" width="100%">
 
-曲目、封面和署名在 `music/`，详见 [music/README.md](music/README.md)。Kevin MacLeod 的曲目以 CC BY 4.0 授权，《天鹅》录音以 CC BY-SA 2.0 授权，其余古典录音为公有领域。曲库数据写在 `data/music-library.js` 里，双击 `index.html` 离线打开也能用；改动 `music/manifest.json` 后运行 `python scripts/build-music-library.py` 重新生成。
+### 📏 阅读尺：一句一句读，读到哪记到哪
 
-## 让刘看山读全文、提问和记住对话
+段落铺上粉、黄、橙、薄荷绿四色分区，页边把手指着正在读的句子。按 **↓** 往下走一句，拖把手换句。位置按文章记在浏览器里，下次打开、换字号或换成手机，色带仍对准这一句。
 
-在仓库或新版解压包的根目录启动 AI 服务。需要 Python 3、联网和自己的 Poe API Key。命令会在终端隐藏输入凭据，按回车可以跳过知乎搜索。密钥仅保存在该服务进程内。
+<img src="docs/readme/ruler.webp" alt="阅读尺：按向下键，下划线逐句移动" width="100%">
+
+### 💬 和看山聊聊：他读过全文，说的话能回到原文
+
+第一次翻开一篇文章，看山会先把**整篇正文**（公式转成 TeX、表格保留行列、配图用图注）读一遍，然后在头顶问你一个问题。你可以接他的话，也可以问自己的，粘贴截图也行。
+
+<table>
+  <tr>
+    <td width="42%" valign="top"><img src="docs/readme/chat.webp" alt="回答看山的提问，看山结合全文回复" width="100%"></td>
+    <td width="58%" valign="top"><img src="docs/readme/evidence.webp" alt="点「看原文」，书页翻到引文并标亮原句" width="100%"></td>
+  </tr>
+  <tr>
+    <td valign="top"><sub>点 <b>回答他</b> 接话：看山结合全文解释，对话摘要和最近 8 条消息记在本篇里，下次接着聊。</sub></td>
+    <td valign="top"><sub><b>可验证的引用</b>：只有能在本篇<b>唯一定位</b>的原句，回答下才会出现 <b>看原文</b>。点它收起对话、翻到那一页、标亮原句。编不出来的引用，就没有这个按钮。</sub></td>
+  </tr>
+</table>
+
+### 🎙️ 动嘴就能问
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/readme/voice.webp" alt="点麦克风说话，再点一下，识别出的文字进入输入框" width="100%"></td>
+    <td width="50%" valign="top">
+
+点 **麦克风** 开始说，再点一下结束。浏览器把声音转成 16 kHz 单声道 WAV，服务端经 WebSocket 交给**豆包流式语音识别 2.0**，识别出的文字放进输入框，改好再发。
+
+- 录音时按钮变红，外圈随音量起伏，旁边计时
+- 最长 60 秒；没给麦克风权限、找不到设备或识别失败，都会直接说明原因
+- 一个输入框搞定：📎 传图或粘贴截图、🎤 语音、圆形发送键
+
+</td>
+  </tr>
+</table>
+
+### 🥚 收藏一句话 → 扭蛋机重温 → 阅读盲盒挑下一篇
+
+在书页上选中几个字，点 **收藏这句**，整句就进了你的收藏。
+
+<img src="docs/readme/gashapon.webp" alt="刘看山跑到扭蛋机旁扭动旋钮，扭蛋滚出，打开是一句收藏过的话" width="100%">
+
+<p align="center"><sub><b>看山扭蛋机</b>：看山跑过来扭旋钮，扭蛋滚出来，打开是一句你收藏过的话。每一轮每句只出一次；属于这篇的句子可以 <b>在书里找到</b>。登录知乎后，罩子里还会多出三颗看山挑的礼物蛋。</sub></p>
+
+<img src="docs/readme/blindbox.webp" alt="页面变暗，刘看山拉开蝴蝶结掀开盒盖，标题卡从光里升起，随后打开那篇文章" width="100%">
+
+<p align="center"><sub><b>阅读盲盒</b>：看山按你最近收藏的句子在知乎挑一篇最合口味的文章，标题打开前保密。拉开蝴蝶结、掀开盒盖，标题卡从光里升起，书页直接翻到那篇。打开过的不再推荐，按浏览器返回回到刚才那页。</sub></p>
+
+### 🐶 刘看山：会跑，会换装，会提醒你歇一歇
+
+<img src="docs/readme/wardrobe-strip.webp" alt="刘看山的 13 套造型：原皮和 12 套职业装" width="100%">
+
+<table>
+  <tr>
+    <td width="30%"><img src="docs/readme/wardrobe.webp" alt="在设置刘看山面板里依次换上不同职业装" width="100%"></td>
+    <td width="70%" valign="top">
+
+- **13 套造型**：原皮和 12 套职业装，从旅行者、化学博士到刘大夫。捧书翻页、吹泡泡、跑步、扭蛋、拆盲盒都穿着同一套，跑到一半换装也不打断。
+- **陪你读**：他捧着书站在书页一角；在同一页停留太久，他会吹破一个泡泡，问你「还在看这一页吗？」
+- **陪你动**：点 **运动一下**，他会跑过左右书页再回来捧书；**摸摸头** 有回应。
+- 大小 75%–300%、左右朝向都能调，选好的造型在首页、文章页和书页之间一直跟着你。
+- 打开系统「减少动态效果」时，所有动画都换成静态提示。
+
+</td>
+  </tr>
+</table>
+
+### 🎵 伴读唱机 · 🔐 我的知乎书房
+
+<table>
+  <tr>
+    <td width="45%" valign="top"><img src="docs/readme/vinyl.webp" alt="伴读唱机：唱片、唱臂、曲名和陪读导听" width="100%"></td>
+    <td width="55%" valign="top"><img src="docs/readme/account.webp" alt="知乎登录后的「我的知乎书房」面板，列出近期收藏" width="100%"></td>
+  </tr>
+  <tr>
+    <td valign="top"><sub>左上角的<b>伴读唱机</b>：播放时唱臂落下、唱片转到 33⅓，换歌时旧唱片滑出。10 首按「深度专注」「人文漫读」「轻松扫读」分组，进出书页音乐不断。</sub></td>
+    <td valign="top"><sub>用<b>知乎 OAuth</b> 登录，<b>我的知乎书房</b>列出近期收藏：本站收录了全文的直接在书房读，其余去知乎看原文。退出或令牌失效立即清除会话。<i>（截图为演示账号）</i></sub></td>
+  </tr>
+</table>
+
+### 📱 手机上也一样好读
+
+<img src="docs/readme/mobile.webp" alt="手机上的推荐首页、文章页和单页书本" width="100%">
+
+<a id="quick-start"></a>
+
+## 快速开始
+
+| 你想 | 怎么做 | 需要什么 |
+| --- | --- | --- |
+| **马上读** | 下载 [离线包](https://github.com/DumanHaoqian/Reading-Assistant/releases/latest/download/Reading-Assistant.zip)，解压后双击 `index.html` | 一个现代浏览器。不装软件、不要账号、不联网 |
+| **完整体验**（看山聊天、语音、知乎登录与搜索） | 在仓库根目录运行下面两行，打开 <http://127.0.0.1:8746> | Python 3.10+，以及你自己的 API Key |
+| **部署到公网** | 仓库自带 `railway.json`：在 Railway 新建项目，按 [`.env.example`](.env.example) 填好变量 | Railway 账号 |
 
 ```sh
-python scripts/kanshan_server.py --ask-key --ask-zhihu
+python scripts/kanshan_server.py --save-keys   # 只需一次：密钥加密存进系统凭据
+python scripts/kanshan_server.py               # 以后直接启动，自动读取
 ```
 
-Windows 也可用 `py -3`，macOS 或 Linux 可用 `python3`。打开 [D-OPSD 双页阅读示例](http://127.0.0.1:8746/index.html?sample=d-opsd&reader=1)。若端口被占用，可以加 `--port 8768`，再把网址端口换成 8768。
+每个密钥打开一项功能，缺哪个就只少那一项，阅读本身永远可用：
 
-- 首次在启用 AI 的服务中打开一篇文章的双页阅读器，看山会把**本地收录的整篇正文**连同当前阅读片段发给 Poe，并在头顶问一个问题。公式用 TeX 或 MathML 表示，表格保留行列，配图使用图注和替代文字。一些样本本身是节选。原始图片像素不随聊天上传。
-- 点 **回答他** 可以接话，或直接问自己的问题。对话收起后，轻点看山仍会打开他的菜单，从 **和看山聊聊** 回到对话，他的问题和之前的问答都在。回答里引用的公式按书页里的样子显示。点 **上传图片** 选择 PNG、JPEG、WebP，或在对话框中粘贴截图。每条消息最多 4 张，可以只发图。发送前可预览和移除，发送后本篇对话保留缩略图。每次提问都会附上全文，只有本轮选中的图片才发送给模型。双击本地 HTML 可离线阅读，联网问答使用上述 AI 服务。
-- 本篇的对话摘要、最近 8 条消息与未发送草稿存在当前浏览器中。后续问答带上本篇摘要与近期对话。点击 **清除本篇对话** 并确认即可删除。换浏览器、端口或域名会使用不同的存储。
-- **延伸阅读** 会把搜索词交给知乎，优先采用当前输入的话题，随后参考最近的提问或文章标题。
-- 在书页上选中一句，点 **找相关讨论**，看山会在知乎找最多三篇讨论这句话的回答和文章。收起对话，就回到这句话继续读。
-- 延伸阅读、找相关讨论和阅读盲盒的结果都用同一种卡片：类型和作者、标题、在哪里打开。本阅读器收录了全文的在书页里打开，其余打开知乎原文；按浏览器的返回回到刚才那一页。打开过的文章不会再被阅读盲盒推荐。知乎开放平台的 Access Secret 可在个人中心获取。[知乎开放平台](https://developer.zhihu.com/profile) · [赛事技术支持](https://hackathon-s3.event.zhihu.com/)
+| 环境变量 | 打开的功能 |
+| --- | --- |
+| `POE_API_KEY` | 和看山聊聊（默认 `claude-sonnet-5.5`，可用 `KANSHAN_MODEL` 更换） |
+| `ZHIHU_ACCESS_SECRET` | 延伸阅读、找相关讨论、阅读盲盒的知乎搜索 |
+| `ZHIHU_OAUTH_APP_ID` · `ZHIHU_OAUTH_APP_KEY` | 知乎登录与「我的知乎书房」（回调地址用 `ZHIHU_OAUTH_REDIRECT_URI` 指定） |
+| `DOUBAO_API_KEY` | 语音输入（豆包流式语音识别 2.0） |
 
-服务也可直接读取环境变量 `POE_API_KEY`、`ZHIHU_ACCESS_SECRET`。默认 Poe 模型为 `claude-sonnet-5.5`，可以通过 `KANSHAN_MODEL` 覆盖。自动提问和对话都会产生 Poe 模型用量。服务默认仅监听本机，团队使用公网服务时，应由部署者在反向代理上配置访问控制和用量限制，并保留请求的 Host。
+密钥存在 Windows 凭据管理器或 macOS 钥匙串里（需要 `pip install keyring`），不在项目文件夹中；已设置的环境变量优先。
 
-Agent 指令位于 [kanshan_agent.md](scripts/kanshan_agent.md)。项目包含[赛事官方知乎 Skill](.agents/skills/zhihu/SKILL.md) 和[相关阅读搜索说明](.agents/skills/zhihu-reading-search/SKILL.md)。阅读器后台直接使用同一官方 HTTP 接口，队友无需额外安装 CLI。
+安装到开始菜单 / 应用程序、从源码运行、给队友打包等，见 [使用手册](docs/USER_GUIDE.md)。
 
-在带有原文依据的回答下，点 **看原文** 会收起对话，翻到引文所在页并短暂标亮原句。只有能在本篇唯一定位的引用才显示这个按钮。
+<a id="architecture"></a>
 
-点书页里的看山会打开 **看山陪读** 菜单，分三组：**聊天**（和看山聊聊）、**互动**（运动一下、摸摸头）、**收藏与推荐**（打开阅读盲盒、看山扭蛋机），最下面是 **设置刘看山**。
+## 技术架构
 
-想活动一下，点 **看山 → 运动一下**。看山从当前位置出发，可以跑过左右书页、到屏幕上方或下方，再回到原位捧书。跑动期间吹泡泡计时暂停，你可以随时翻页或拎走他。开启系统「减少动态效果」时，看山原地提醒你「起来活动一下」，点 **继续阅读** 回到书页。
+一个**纯静态前端**，加一个**只用 Python 标准库**的小服务。没有构建步骤，没有运行时第三方依赖：双击 `index.html` 就能离线读完 204 篇长文；接上服务，AI、语音和知乎能力才逐项亮起。
 
-## 用阅读尺记住读到哪一句
+```mermaid
+flowchart LR
+  subgraph B["浏览器 · 原生 JS 模块，无构建"]
+    direction TB
+    H["推荐首页 / 文章页<br/>src/site"] --> R["双页书本 · 阅读样式 · 阅读尺<br/>src/reader"]
+    R <--> K["刘看山 · 扭蛋机 · 盲盒 · 唱机<br/>src/kanshan"]
+    K <--> A["和看山聊聊 · 图片 · 语音<br/>src/agent"]
+  end
+  subgraph S["kanshan_server.py · Python 标准库"]
+    direction TB
+    G["Host / Origin 校验 · 限流 · 静态白名单"]
+    G --> C["对话"]
+    G --> Z["kanshan_zhihu · kanshan_oauth"]
+    G --> V["kanshan_voice"]
+  end
+  B -- "同源 JSON /api/kanshan/*" --> G
+  C -- HTTPS --> P["Poe 大模型"]
+  Z -- HTTPS --> ZH["知乎开放平台<br/>搜索 · OAuth"]
+  V -- WSS --> D["豆包语音<br/>流式识别 2.0"]
+```
 
-- 点书页顶部的 **阅读尺**，再点正在读的句子。当前这一页的文字分区会铺上粉、黄、橙、薄荷绿（标准浓度，不提亮字底），页边把手指向所选句。拖动把手可换句，**↑ / ↓** 逐句移动。阅读尺没有设置面板；点原文、词首色块或彩字批注即关闭。
-- 选中的句子按文章保存在当前浏览器。下次打开同一篇文章并选阅读尺，翻到那一页时色带仍指向这一句，换字号或改用窄屏后也能定位。
-- 不用阅读尺也能逐句读：在原文、词首色块或彩字批注里按一次 **↓**（或页脚的下一句按钮），会标出正在读的那一句，之后 **↑ / ↓** 逐句移动。页脚始终有上一句、下一句和收藏按钮。
+<details>
+<summary><b>接口与目录</b></summary>
 
-## 收藏句子：扭蛋机抽出来重温，盲盒照它挑文章
+<br>
 
-- 在书页上选中一句里的任意几个字，点弹出的 **收藏这句**，整句就存进你的收藏，书页上会画一道橙色下划线。左下角的扭蛋机和阅读盲盒用的都是这份收藏。再选中它点 **取消收藏** 可移除。标出一句后，页脚的书签按钮也能收藏这一句；选阅读尺时，收藏的是色带所指的句子。
-- 书页左下角是 **看山扭蛋机**，罩子里的扭蛋数跟着收藏变多。点扭蛋机或 **看山 → 看山扭蛋机**，看山会跑过来扭动旋钮，扭蛋滚出来后点开，就能看到一句你收藏过的话。属于当前这篇的句子可以点 **在书里找到这句** 翻过去。
-- 每一轮里每句只抽到一次。所有收藏都抽过一遍后，再扭会开始新一轮。收藏和轮次保存在当前浏览器。以前点过「喜欢这句」的句子，第一次打开新版时会并进收藏，不会重复，当前这一轮照旧。
-- 音效由页面实时合成，跟随系统音量。开启「减少动态效果」时看山不跑动，扭蛋直接出现。
+| 接口 | 用途 |
+| --- | --- |
+| `GET /api/kanshan/status` | 告诉页面哪些功能已启用 |
+| `POST /api/kanshan/chat` | 和看山聊聊（全文 + 对话摘要 + 图片，经 Poe） |
+| `POST /api/kanshan/related` | 延伸阅读、找相关讨论、阅读盲盒 |
+| `POST /api/kanshan/transcribe` | 语音输入：16 kHz WAV → 文字 |
+| `GET /api/kanshan/oauth/login` 等 | 知乎登录、回调、退出、近期收藏 |
 
-## 让看山拆阅读盲盒
+```text
+├─ home.html · index.html     推荐首页 · 文章页与书页入口
+├─ src/
+│  ├─ site/      推荐流、文章页、知乎登录与「我的知乎书房」
+│  ├─ reader/    双页分页、阅读样式、阅读尺、收藏
+│  ├─ kanshan/   刘看山动画与换装、扭蛋机、阅读盲盒、伴读唱机
+│  └─ agent/     对话面板、图片、语音录制
+├─ scripts/      kanshan_server.py 与 oauth / zhihu / voice 模块、打包与数据脚本
+├─ data/         204 篇离线长文、曲库
+├─ assets/ · music/            插图、看山素材、曲目
+├─ tests/        Python 单元/接口测试 + Playwright 浏览器用例
+└─ install/      Windows · macOS · Linux 安装脚本
+```
 
-- 收藏过句子后，看山会按最近收藏的几句，在知乎挑一篇最合你心意的文章装进盲盒，标题在打开前保密。
-- 扭蛋机右边的小礼盒就是 **阅读盲盒**，装好后会时不时闪一下。点它，或点 **看山 → 打开阅读盲盒**，页面变暗，看山跑过来拉开蝴蝶结、掀开盒盖，标题卡从光里升起，随后打开那篇文章。我们收录了全文的文章在本阅读器里打开，其余的打开知乎原文。按浏览器的返回，回到刚才读的那一页。
-- 打开过的文章不会再被推荐。按 **Esc** 可以中途停下。阅读盲盒需要陪读服务（`python scripts/kanshan_server.py`）。窄屏只显示扭蛋机，盲盒从看山的菜单打开。
+</details>
 
-## 安装到自己的电脑（可选）
+### 技术亮点
 
-如果要经常使用，可在**完整解压之后**按下面的方式安装。安装程序只写入当前用户目录，并用默认浏览器打开页面。装好后可以移走下载包。
+- **离线优先**：204 篇长文、842 处插图、公式排版、看山动画全部本地加载。没有服务也能完整阅读，服务只负责需要密钥的能力。
+- **可验证的 AI**：看山读的是本地收录的全文，不是摘要；回答里的引用要在本篇唯一定位才给「看原文」，把模型幻觉挡在按钮之外。
+- **零依赖**：前端原生 JS 模块经 `window.Kanshan*` 和 `ks:*` 事件协作；服务端是 `ThreadingHTTPServer`，豆包的二进制 WebSocket 协议也用标准库手写。
+- **为每个人设计**：常用阅读操作都有快捷键（← → 翻页、↑ ↓ 逐句、− + 字号、Esc 收起）；图标按钮都有无障碍名称；尊重「减少动态效果」；窄屏、横屏、300% 大看山都有专门布局。
 
-| 系统 | 如何安装 | 下次从哪里打开 |
-| --- | --- | --- |
-| Windows 10 / 11 | 打开 `install` 文件夹，双击 `Install-Windows.cmd` | 开始菜单中搜索 **Reading Assistant** |
-| macOS | 打开 `install` 文件夹，双击 `Install-macOS.command` | Finder 按 **⌘⇧G**，输入 `~/Applications`，打开 **Reading Assistant.app** |
-| Linux 桌面 | 在包含 `index.html` 的目录打开终端，运行 `sh install/install-linux.sh` | 应用菜单中搜索**看山陪读** |
+## 安全与隐私
 
-**更新**：下载并解压新版本，再运行同一系统的安装程序。只用便携版的队友可以直接打开新包里的 `index.html`。字号和阅读进度保存在当前浏览器中，切换浏览器、文件位置或服务地址可能会看到一套新的记录。
+- **密钥**只从环境变量或系统凭据读取，从不写进代码、日志或打包产物；`.env` 被 Git 忽略，仓库里只有 `.env.example`。
+- **知乎登录**用一次性登录标记和 HttpOnly、SameSite=Lax 的会话 Cookie（HTTPS 下加 Secure），回跳只接受站内页面。退出或令牌失效立即清除会话，**绝不回退到开发者账号的数据**。
+- **请求校验**：所有 POST 接口检查 Host、Origin、`Sec-Fetch-Site` 和 `Content-Type` 并限制请求体大小；静态文件走白名单，`scripts/`、`tests/`、`.git` 一律 404。
+- **限流**：聊天、语音、知乎搜索按访客计数，超出返回 429 和 `Retry-After`，公开部署时额度不会被刷光。
+- **渲染**：知乎和模型返回的标题、摘要只以纯文本插入页面，外链只接受 `https://`。
+- **本地数据**：对话、收藏、阅读进度都存在你自己的浏览器里，一键可清除。
 
-**卸载**：Windows 删除 `%LOCALAPPDATA%\ZhihuReadingAssistant` 和开始菜单目录（Win+R 输入 `shell:programs`）中的 `Reading Assistant.url`。macOS 把 `~/Applications/Reading Assistant.app` 移到废纸篓。Linux 在 `$XDG_DATA_HOME`（默认 `~/.local/share`）中删除 `zhihu-reading-assistant` 目录和 `applications/zhihu-reading-assistant.desktop`。便携版只需删除解压目录。
-
-## 从源码运行或部署
-
-负责改代码的队友可克隆仓库，也可以从 GitHub 下载源码 ZIP 并解压。[下载 main 源码](https://github.com/DumanHaoqian/Reading-Assistant/archive/refs/heads/main.zip)
+## 开发与测试
 
 ```sh
-git clone https://github.com/DumanHaoqian/Reading-Assistant.git
-cd Reading-Assistant
+npm ci --ignore-scripts   # 只装 Playwright 驱动，复用本机 Chrome
+npm test                  # Python 单元/接口测试 + 浏览器用例
 ```
 
-直接打开仓库根目录的 `index.html` 就能预览修改。若需要固定的本地网址，在包含 `index.html` 的目录运行以下一条命令（需要 Python 3）。
-
-| 系统 | 启动命令 |
-| --- | --- |
-| Windows | `py -3 -m http.server 8746 --bind 127.0.0.1`（若系统使用 `python` 命令，将 `py -3` 换成 `python`） |
-| macOS / Linux | `python3 -m http.server 8746 --bind 127.0.0.1` |
-
-在**运行命令的那台电脑**打开 [本地演示](http://127.0.0.1:8746/index.html)。演示期间保持终端开启，结束时按 **Ctrl+C**。如果端口被占用，把命令和网址里的 `8746` 同时换为 `8747`。
-
-要部署到已有的静态网站，将离线包解压，把 `Reading-Assistant/` **里面的内容**按原目录结构放入站点目录即可。例如放在 `/demo/` 下，入口就是 `/demo/index.html`。
-
-## 给队友打包或发布更新
-
-| 方式 | 操作 | 结果 |
+| 套件 | 命令 | 覆盖 |
 | --- | --- | --- |
-| GitHub 一键打包 | 打开 [Package demo](https://github.com/DumanHaoqian/Reading-Assistant/actions/workflows/package.yml)，点 **Run workflow**，选分支并运行（需要仓库写权限） | 任务成功后，从本次运行的 **Artifacts** 下载 `Reading-Assistant.zip` |
-| 本地打包 | 在**源码仓库根目录**运行 `python3 scripts/package-demo.py`。Windows 可用 `py -3 scripts/package-demo.py` 或 `python scripts/package-demo.py` | 得到 `dist/Reading-Assistant.zip`，可直接发给队友；只用 Python 3 标准库 |
-| 发布给全队 | 先推送代码，再用 `git tag -a <新版本号> -m "发布离线包"` 和 `git push origin <新版本号>` 发布。把两处 `<新版本号>` 换成同一个以 `v` 开头、尚未使用的版本号 | GitHub 自动打包，在 Windows、macOS、Linux 检查安装，然后创建 Release；页首下载链接会指向新版本 |
+| **服务端** · 74 个 | `npm run test:py` | 接口校验、限流、知乎 OAuth、搜索、豆包协议。Poe、知乎、豆包都换成本地假服务，不联网、不要密钥 |
+| **页面** · 108 个 | `npm run test:web` | Playwright 驱动 Chrome：分页、阅读尺、对话、语音、扭蛋机、盲盒、登录、手机布局 |
 
-## 常见问题
+每次推送都会运行 [Tests](.github/workflows/test.yml)；推送 `v*` 标签时，[Package demo](.github/workflows/package.yml) 打包离线版，在 Windows、macOS、Linux 上验证安装后发布 Release。
 
-- **打开后只有文字、图片消失或点陪读没有反应**：先退出压缩包预览，完整解压后再打开 `index.html`。确认 `assets/`、`src/`、`data/` 和 `index.html` 在同一层。若默认程序是编辑器，右键文件，选择用浏览器打开。
-- **公司电脑限制安装脚本**：直接双击解压后的 `index.html` 即可离线阅读。若浏览器限制本地文件，可用上面的本地服务方式。
-- **macOS 解压后脚本没有执行权限**：在解压出的 `Reading-Assistant` 文件夹打开终端，运行 `sh install/Install-macOS.command`。Linux 的 `sh` 命令同样不依赖解压工具保留可执行位。
+<a id="team"></a>
+
+## 团队 · 看山不是山
+
+> 见山是山，见山不是山，见山只是山。
+
+队名取自禅宗的三重境界，也正好是读一篇好长文的三个阶段：初读，字面就是字面；细读，处处有疑问、有门道；读透了，再看还是那篇文章，心里却已经不一样。我们想让刘看山陪你走完这三步。
+
+## 许可与致谢
+
+本项目的源代码以 [MIT License](LICENSE) 开源。以下内容不在 MIT 许可范围内，版权归各自所有者：
+
+- 知乎标志、刘看山形象与动画素材，以及 `.agents/skills/` 中的赛事官方知乎 Skill，归知乎所有，仅用于本次黑客松作品展示。
+- `data/` 中收录的知乎回答与文章，版权归原作者所有，书页中保留作者署名和原文链接。
+- `music/` 中的曲目按各自许可使用（Kevin MacLeod 的作品为 CC BY 4.0，《天鹅》录音为 CC BY-SA 2.0，其余为公有领域），署名见 [music/README.md](music/README.md)。
+
+<p align="center"><sub>看山不是山 · 知乎黑客松 2026</sub></p>

@@ -3,12 +3,12 @@
 
   const reader = document.createElement('dialog');
   reader.className = 'ks-reader';
-  reader.setAttribute('aria-label', '看山陪读双页阅读器');
+  reader.setAttribute('aria-label', '看山书房双页阅读器');
   reader.setAttribute('aria-describedby', 'ks-article-title');
   const icon = d => `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="${d}"/></svg>`;
   reader.innerHTML = `
     <header class="ks-tools">
-      <span class="ks-imprint"><img class="ks-brand" src="assets/zhihu-logo.png" alt="知乎"><span class="ks-product">看山陪读</span></span>
+      <span class="ks-imprint"><img class="ks-brand" src="assets/zhihu-logo.png" alt="知乎"><span class="ks-product">看山书房</span></span>
       <span class="ks-title" id="ks-article-title"></span>
       <button type="button" class="ks-exit" aria-keyshortcuts="Escape" title="返回原文（Esc）">${icon('m10 6-6 6 6 6M4 12h16')}返回原文</button>
     </header>

@@ -1,0 +1,46 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  service:
+    name: Reading service (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # Standard library only: no install step. Network calls to Poe, Zhihu and
+      # Doubao are replaced by local fakes inside the tests.
+      - name: Unit and endpoint tests
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+  reader:
+    name: Reader in Chrome (Playwright)
+    # Page counts are checked against the Windows CJK fonts the book was laid out with.
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install Playwright (driver only; uses the runner's Chrome)
+        run: npm ci --ignore-scripts
+      - name: Browser suites
+        env:
+          CHROME_PATH: C:\Program Files\Google\Chrome\Application\chrome.exe
+        run: npm run test:web

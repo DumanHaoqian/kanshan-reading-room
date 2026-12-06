@@ -159,6 +159,11 @@
   .ks-reader .ks-footer:has(.ks-pet[data-large]:not([data-positioned])) > .ks-gacha { display: none; }
   .ks-reader .ks-footer:has(.ks-gacha:not([hidden])):has(.ks-pet[data-large]:not([data-positioned])) { padding-left: 7px; }
 }
+/* A phone on its side: the machine takes its phone size, so the book keeps its height. */
+@media (min-width: 701px) and (max-height: 480px) {
+  .ks-gacha { left: 6px; }
+  .ks-reader .ks-footer:has(.ks-gacha:not([hidden])) { padding-left: 80px; }
+}
 @media (max-width: 335px) {
   .ks-reader .ks-footer:has(.ks-gacha:not([hidden])):has(.ks-pet[data-large]:not([data-positioned])) { padding-left: 3px; }
 }

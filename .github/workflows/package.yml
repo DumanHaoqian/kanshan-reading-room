@@ -73,5 +73,5 @@ jobs:
           VERSION: ${{ github.ref_name }}
         run: |
           gh release create "$VERSION" Reading-Assistant.zip --verify-tag \
-            --title "看山陪读 $VERSION" \
+            --title "看山书房 $VERSION" \
             --notes '下载 Reading-Assistant.zip，完整解压后双击 index.html 即可离线阅读。需要固定入口时，可运行 install 目录里对应系统的安装程序。'

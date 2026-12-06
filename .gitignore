@@ -1,13 +1,25 @@
-~$*.docx
+# Build output and caches
 /dist/
 __pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+
+# Secrets: only the template is tracked
 .env
 .env.*
 !.env.example
 
-# Local tools and OS files
+# Local tools, design references and scratch files
 .claude/
-.pytest_cache/
-node_modules/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+# The contest's official Zhihu skill ships with the project.
+!/.agents/skills/zhihu/
+!/.agents/skills/zhihu-reading-search/
+/design/
+/n320-*.png
+~$*.docx
 .DS_Store
 Thumbs.db

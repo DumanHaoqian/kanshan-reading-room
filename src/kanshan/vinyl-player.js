@@ -149,7 +149,7 @@
     renderPlaying();
     if ('mediaSession' in navigator && window.MediaMetadata) {
       navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title, artist: track.artist, album: '看山陪读 · ' + track.scene,
+        title: track.title, artist: track.artist, album: '看山书房 · ' + track.scene,
         artwork: [{ src: new URL(encodeURI(track.cover), location.href).href }],
       });
     }
