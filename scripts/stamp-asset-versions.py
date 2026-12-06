@@ -20,7 +20,8 @@ REFERENCE = re.compile(r'((?:src|href)=")((?:src|data|assets)/[\w./-]+\.(?:js|cs
 
 
 def version(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+    # Line endings differ between Windows and Linux checkouts; the stamp must not.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:8]
 
 
 def stamped(markup):
