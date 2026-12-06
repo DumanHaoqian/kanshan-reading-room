@@ -144,6 +144,7 @@
       const image = el('img');
       image.alt = '';
       image.loading = 'lazy';
+      image.decoding = 'async';
       image.referrerPolicy = 'no-referrer';
       image.addEventListener('error', () => thumb.remove(), {once:true});
       image.src = card.cover;

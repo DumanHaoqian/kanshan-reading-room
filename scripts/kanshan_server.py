@@ -3,8 +3,9 @@
 import argparse
 import base64
 import binascii
-from collections import deque
+from collections import OrderedDict, deque
 from getpass import getpass
+import gzip
 from http.cookies import CookieError, SimpleCookie
 from html.parser import HTMLParser
 import ipaddress
@@ -45,6 +46,15 @@ ASSET_TYPES = {".png", ".webp", ".gif", ".jpg", ".jpeg", ".ttf", ".woff", ".woff
 MUSIC_TYPES = {(): {".mp3"}, ("covers",): {".jpg", ".jpeg"}}
 MIME_TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".ttf": "font/ttf",
               ".webp": "image/webp", ".mp3": "audio/mpeg"}
+# Text worth compressing on the way to the browser. Images, audio and woff2 are
+# compressed already and go out as they are.
+GZIP_TYPES = {".html", ".js", ".css", ".svg", ".json", ".txt", ".md", ".map", ".xml", ".ttf"}
+GZIP_MIN_SIZE = 512
+GZIP_CACHE_LIMIT = 64 * 1024 * 1024
+# Files asked for with ?v= change their URL when they change, so browsers may keep them.
+CACHE_VERSIONED = "public, max-age=604800, immutable"
+CACHE_PLAIN = "public, max-age=3600"
+CACHE_PAGE = "public, no-cache"
 
 
 class EntryPageAssets(HTMLParser):
@@ -437,6 +447,76 @@ def static_file(raw_path):
     return None
 
 
+class GzipCache:
+    """Compressed copies of static files, made once per file version and kept in memory.
+
+    Keyed by (path, st_mtime_ns, st_size), so an edited file is compressed again;
+    the oldest copies go first once the total passes the limit."""
+
+    def __init__(self, limit=GZIP_CACHE_LIMIT):
+        self.limit = limit
+        self.used = 0
+        self.items = OrderedDict()
+        self.lock = threading.Lock()
+
+    def get(self, key, read):
+        with self.lock:
+            body = self.items.get(key)
+            if body is not None:
+                self.items.move_to_end(key)
+                return body
+        body = gzip.compress(read(), compresslevel=6, mtime=0)
+        with self.lock:
+            if key not in self.items and len(body) <= self.limit:
+                for old in [k for k in self.items if k[0] == key[0]]:
+                    self.used -= len(self.items.pop(old))
+                self.items[key] = body
+                self.used += len(body)
+                while self.used > self.limit:
+                    self.used -= len(self.items.popitem(last=False)[1])
+        return body
+
+
+GZIP_CACHE = GzipCache()
+
+
+def accepts_gzip(header):
+    """Whether an Accept-Encoding header allows gzip (honouring q=0)."""
+    weights = {}
+    for part in (header or "").split(","):
+        name, _, params = part.partition(";")
+        name = name.strip().lower()
+        if not name:
+            continue
+        weight = 1.0
+        for param in params.split(";"):
+            key, _, value = param.partition("=")
+            if key.strip().lower() == "q":
+                try:
+                    weight = float(value)
+                except ValueError:
+                    weight = 0.0
+        weights[name] = weight
+    return weights.get("gzip", weights.get("x-gzip", weights.get("*", 0.0))) > 0
+
+
+def etag_matches(header, tag):
+    """If-None-Match uses the weak comparison: W/"x" matches "x"."""
+    if not header:
+        return False
+    if header.strip() == "*":
+        return True
+    return any(item.strip().removeprefix("W/") == tag for item in header.split(","))
+
+
+def cache_policy(target, query):
+    if target.suffix == ".html":
+        return CACHE_PAGE
+    if parse_qs(query).get("v"):
+        return CACHE_VERSIONED
+    return CACHE_PLAIN
+
+
 def byte_range(header, size):
     """(start, end) for a single "bytes=" range, None to send it all, or "invalid"."""
     if not header:
@@ -677,9 +757,43 @@ class ReaderHandler(BaseHTTPRequestHandler):
             if not target:
                 raise ApiError(404, "没有找到这个页面。")
             with target.open("rb") as source:
-                size = os.fstat(source.fileno()).st_size
+                info = os.fstat(source.fileno())
+                size = info.st_size
+                compressible = target.suffix in GZIP_TYPES and size >= GZIP_MIN_SIZE
+                gzipped = compressible and accepts_gzip(self.headers.get("Accept-Encoding"))
+                # The gzip copy is a different representation, so it gets its own tag.
+                tag = f'"{info.st_mtime_ns:x}-{size:x}{"-gzip" if gzipped else ""}"'
+                mime = MIME_TYPES.get(target.suffix) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+
+                def caching():
+                    self.send_header("ETag", tag)
+                    self.send_header("Cache-Control", cache_policy(target, query))
+                    if compressible:
+                        self.send_header("Vary", "Accept-Encoding")
+
+                ranged = target.suffix == ".mp3" and self.headers.get("Range")
+                if not ranged and etag_matches(self.headers.get("If-None-Match"), tag):
+                    self.send_response(304)
+                    caching()
+                    self.end_headers()
+                    return
+                if gzipped:
+                    body = GZIP_CACHE.get((str(target), info.st_mtime_ns, size), source.read)
+                    self.send_response(200)
+                    self.send_header("Content-Type", mime)
+                    self.send_header("Content-Encoding", "gzip")
+                    self.send_header("Content-Length", str(len(body)))
+                    caching()
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(body)
+                    return
                 # Audio asks for byte ranges so the record can be cued anywhere.
                 span = byte_range(self.headers.get("Range"), size) if target.suffix == ".mp3" else None
+                if_range = self.headers.get("If-Range")
+                if span and if_range and if_range.strip() != tag:
+                    span = None  # the copy the browser holds is out of date: send it all
                 if span == "invalid":
                     self.send_response(416)
                     self.send_header("Content-Range", f"bytes */{size}")
@@ -688,13 +802,13 @@ class ReaderHandler(BaseHTTPRequestHandler):
                     return
                 start, end = span or (0, size - 1)
                 self.send_response(206 if span else 200)
-                self.send_header("Content-Type", MIME_TYPES.get(target.suffix) or
-                                 mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+                self.send_header("Content-Type", mime)
                 self.send_header("Content-Length", str(max(0, end - start + 1)))
                 if target.suffix == ".mp3":
                     self.send_header("Accept-Ranges", "bytes")
                 if span:
                     self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                caching()
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
                 if self.command != "HEAD":

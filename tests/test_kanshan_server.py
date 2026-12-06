@@ -1,5 +1,7 @@
 from contextlib import closing
+import gzip
 import http.client
+import importlib.util
 import io
 import json
 import os
@@ -339,6 +341,116 @@ class EndpointTest(unittest.TestCase):
                      "/music/../index.html", "/music/covers/x.mp3", "/music/.hidden.mp3"):
             with self.subTest(path=path):
                 self.assertEqual(self.fetch("GET", quote(path))[0], 404)
+
+    def raw(self, method, path, **headers):
+        with closing(http.client.HTTPConnection("127.0.0.1", self.server.server_port)) as conn:
+            conn.request(method, path, headers=headers)
+            result = conn.getresponse()
+            return result.status, result.headers, result.read()
+
+    def test_static_text_is_gzipped_once_and_unpacks_to_the_file(self):
+        source = (app.ROOT / "data" / "feed-data.js").read_bytes()
+        app.GZIP_CACHE.items.clear()
+        app.GZIP_CACHE.used = 0
+        with patch.object(app.gzip, "compress", wraps=gzip.compress) as compress:
+            for _ in range(3):
+                status, headers, body = self.raw("GET", "/data/feed-data.js?v=1", **{"Accept-Encoding": "br, gzip"})
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Content-Encoding"], "gzip")
+                self.assertEqual(headers["Vary"], "Accept-Encoding")
+                self.assertEqual(headers["Content-Type"], "text/javascript")
+                self.assertEqual(int(headers["Content-Length"]), len(body))
+                self.assertLess(len(body), len(source) // 2)
+                self.assertEqual(gzip.decompress(body), source)
+            self.assertEqual(compress.call_count, 1, "the big file is compressed only once")
+        status, headers, body = self.raw("HEAD", "/data/feed-data.js?v=1", **{"Accept-Encoding": "gzip"})
+        self.assertEqual((status, body), (200, b""))
+        self.assertEqual(headers["Content-Encoding"], "gzip")
+        self.assertLess(int(headers["Content-Length"]), len(source))
+        for encoding in (None, "identity", "gzip;q=0", "br"):
+            with self.subTest(encoding=encoding):
+                extra = {"Accept-Encoding": encoding} if encoding else {}
+                status, headers, body = self.raw("GET", "/data/feed-data.js", **extra)
+                self.assertIsNone(headers["Content-Encoding"])
+                self.assertEqual(headers["Vary"], "Accept-Encoding")
+                self.assertEqual(body, source)
+
+    def test_compressed_formats_and_tiny_files_go_out_as_they_are(self):
+        poster = (app.ROOT / "assets" / "kanshan" / "official-idle-poster.webp").read_bytes()
+        status, headers, body = self.raw("GET", "/assets/kanshan/official-idle-poster.webp", **{"Accept-Encoding": "gzip"})
+        self.assertEqual((status, body), (200, poster))
+        self.assertIsNone(headers["Content-Encoding"])
+        self.assertIsNone(headers["Vary"])
+        self.assertTrue(app.accepts_gzip("deflate, gzip;q=0.5"))
+        self.assertTrue(app.accepts_gzip("*"))
+        self.assertFalse(app.accepts_gzip("gzip;q=0, *"))
+        self.assertFalse(app.accepts_gzip(""))
+        cache = app.GzipCache(limit=40)
+        cache.get(("a", 1, 1), lambda: b"a" * 1000)
+        cache.get(("b", 1, 1), lambda: b"b" * 1000)
+        self.assertEqual(list(cache.items), [("b", 1, 1)], "oldest copy dropped past the limit")
+        cache.get(("b", 2, 1), lambda: b"c" * 1000)
+        self.assertEqual(list(cache.items), [("b", 2, 1)], "an edited file replaces its old copy")
+
+    def test_etags_answer_304_and_keep_gzip_and_plain_apart(self):
+        path = "/src/reader/reader.js?v=1"
+        _, plain, _ = self.raw("GET", path)
+        _, packed, _ = self.raw("GET", path, **{"Accept-Encoding": "gzip"})
+        self.assertTrue(plain["ETag"].startswith('"') and packed["ETag"].endswith('-gzip"'))
+        self.assertNotEqual(plain["ETag"], packed["ETag"])
+        status, headers, body = self.raw("GET", path, **{"Accept-Encoding": "gzip", "If-None-Match": packed["ETag"]})
+        self.assertEqual((status, body), (304, b""))
+        self.assertEqual(headers["ETag"], packed["ETag"])
+        self.assertEqual(headers["Cache-Control"], app.CACHE_VERSIONED)
+        self.assertEqual(headers["Vary"], "Accept-Encoding")
+        for match in (f'"x", W/{plain["ETag"]}', "*"):
+            with self.subTest(match=match):
+                self.assertEqual(self.raw("GET", path, **{"If-None-Match": match})[0], 304)
+        # A plain copy's tag does not stand for the gzip copy, nor an old version for the new.
+        self.assertEqual(self.raw("GET", path, **{"Accept-Encoding": "gzip", "If-None-Match": plain["ETag"]})[0], 200)
+        self.assertEqual(self.raw("HEAD", path, **{"If-None-Match": '"0-0"'})[0], 200)
+        self.assertEqual(self.raw("HEAD", path, **{"If-None-Match": plain["ETag"]})[:3:2], (304, b""))
+
+    def test_cache_control_by_kind(self):
+        for path, policy in (("/", "public, no-cache"), ("/home.html", "public, no-cache"),
+                             ("/index.html?v=1", "public, no-cache"),
+                             ("/data/feed-data.js?v=0.5.2", "public, max-age=604800, immutable"),
+                             ("/src/site/page.js", "public, max-age=3600"),
+                             ("/src/site/page.js?v=", "public, max-age=3600"),
+                             ("/assets/kanshan/official-idle-poster.webp", "public, max-age=3600")):
+            with self.subTest(path=path):
+                status, headers, _ = self.raw("HEAD", path)
+                self.assertEqual((status, headers["Cache-Control"]), (200, policy))
+                self.assertTrue(headers["ETag"])
+        self.assertEqual(self.raw("GET", "/missing.js")[1]["Cache-Control"], "no-store")
+
+    def test_entry_pages_stamp_every_local_asset_with_its_content_hash(self):
+        spec = importlib.util.spec_from_file_location("stamp", app.ROOT / "scripts" / "stamp-asset-versions.py")
+        stamp = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(stamp)
+        for page in stamp.PAGES:
+            markup = (app.ROOT / page).read_text(encoding="utf-8")
+            with self.subTest(page=page):
+                self.assertEqual(stamp.stamped(markup), markup, "run python scripts/stamp-asset-versions.py")
+                self.assertNotRegex(markup, r'(?:src|href)="(?:src|data|assets)/[\w./-]+\.(?:js|css)"')
+
+    def test_record_ranges_ignore_gzip_and_etags(self):
+        library = (app.ROOT / "data" / "music-library.js").read_text(encoding="utf-8")
+        audio = json.loads(library.split("=", 1)[1].strip().rstrip(";"))[0]["audio"]
+        record, data = "/" + quote(audio), (app.ROOT / audio).read_bytes()
+        _, full, _ = self.raw("HEAD", record, **{"Accept-Encoding": "gzip"})
+        self.assertIsNone(full["Content-Encoding"])
+        self.assertEqual((full["Content-Length"], full["Cache-Control"]), (str(len(data)), app.CACHE_PLAIN))
+        tag = full["ETag"]
+        status, headers, body = self.raw("GET", record, Range="bytes=10-19", **{"Accept-Encoding": "gzip",
+                                                                                "If-None-Match": tag})
+        self.assertEqual((status, body), (206, data[10:20]))
+        self.assertIsNone(headers["Content-Encoding"])
+        self.assertEqual(headers["Content-Range"], f"bytes 10-19/{len(data)}")
+        self.assertEqual(self.raw("GET", record, Range="bytes=10-19", **{"If-Range": tag})[0], 206)
+        status, headers, _ = self.raw("HEAD", record, Range="bytes=10-19", **{"If-Range": '"stale"'})
+        self.assertEqual((status, headers["Content-Length"]), (200, str(len(data))))
+        self.assertEqual(self.raw("HEAD", record, **{"If-None-Match": tag})[0], 304)
 
     def test_status_and_missing_key(self):
         with patch.dict(os.environ, {"POE_API_KEY": "", "ZHIHU_ACCESS_SECRET": "", "ZHIHU_OAUTH_APP_ID": "",

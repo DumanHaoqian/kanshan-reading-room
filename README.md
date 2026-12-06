@@ -6,7 +6,7 @@
 
 [![知乎黑客松参赛作品](https://img.shields.io/badge/%E7%9F%A5%E4%B9%8E%E9%BB%91%E5%AE%A2%E6%9D%BE-%E5%8F%82%E8%B5%9B%E4%BD%9C%E5%93%81-1772f6?style=flat-square)](https://hackathon-s3.event.zhihu.com/)
 [![Tests](https://img.shields.io/github/actions/workflow/status/DumanHaoqian/kanshan-reading-room/test.yml?branch=main&label=tests&style=flat-square)](https://github.com/DumanHaoqian/kanshan-reading-room/actions/workflows/test.yml)
-![自动化测试 182 个](https://img.shields.io/badge/%E8%87%AA%E5%8A%A8%E5%8C%96%E6%B5%8B%E8%AF%95-182%20%E4%B8%AA-2ea44f?style=flat-square)
+![自动化测试 188 个](https://img.shields.io/badge/%E8%87%AA%E5%8A%A8%E5%8C%96%E6%B5%8B%E8%AF%95-188%20%E4%B8%AA-2ea44f?style=flat-square)
 ![离线长文 204 篇](https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E9%95%BF%E6%96%87-204%20%E7%AF%87-0f766e?style=flat-square)
 ![Python 3.10+ · 仅标准库](https://img.shields.io/badge/Python-3.10%2B%20%C2%B7%20%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-3776ab?style=flat-square)
 ![前端 原生 JS · 零构建](https://img.shields.io/badge/%E5%89%8D%E7%AB%AF-%E5%8E%9F%E7%94%9F%20JS%20%C2%B7%20%E9%9B%B6%E6%9E%84%E5%BB%BA-c99a2e?style=flat-square)
@@ -249,8 +249,10 @@ npm test                  # Python 单元/接口测试 + 浏览器用例
 
 | 套件 | 命令 | 覆盖 |
 | --- | --- | --- |
-| **服务端** · 74 个 | `npm run test:py` | 接口校验、限流、知乎 OAuth、搜索、豆包协议。Poe、知乎、豆包都换成本地假服务，不联网、不要密钥 |
+| **服务端** · 80 个 | `npm run test:py` | 接口校验、限流、知乎 OAuth、搜索、豆包协议、静态资源压缩与缓存。Poe、知乎、豆包都换成本地假服务，不联网、不要密钥 |
 | **页面** · 108 个 | `npm run test:web` | Playwright 驱动 Chrome：分页、阅读尺、对话、语音、扭蛋机、盲盒、登录、手机布局 |
+
+改过 `src/`、`data/` 或 `assets/` 里的脚本和样式后，运行 `python scripts/stamp-asset-versions.py`，给两个入口页的引用换上新的 `?v=` 内容哈希。服务端让浏览器把带 `?v=` 的文件缓存一周，版本号不变，用户就拿不到新文件；测试也会检查这一点。
 
 每次推送都会运行 [Tests](.github/workflows/test.yml)；推送 `v*` 标签时，[Package demo](.github/workflows/package.yml) 打包离线版，在 Windows、macOS、Linux 上验证安装后发布 Release。
 
