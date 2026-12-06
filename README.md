@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/readme/icon.webp" alt="看山书房图标：刘看山捧着一本书" width="112">
+
 <img src="docs/readme/banner.webp" alt="看山书房 · 知乎长文沉浸伴读 —— 看山不是山团队 · 知乎黑客松参赛作品" width="100%">
 
 <br>
