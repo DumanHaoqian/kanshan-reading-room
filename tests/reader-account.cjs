@@ -144,7 +144,7 @@ test('signed in: the avatar and name open 我的知乎书房 with recent collect
     assert.equal(await button.locator('.ks-account-name').textContent(), USER.name);
     assert.equal(await button.locator('img').getAttribute('referrerpolicy'), 'no-referrer');
     // The sandbox shows only what stays inside it: no links out to zhihu.com in the top bar or a compose box.
-    assert.equal(await page.locator('.topbar .brand').innerText(), '沙盒');
+    assert.equal(await page.locator('.topbar .brand').innerText(), '沙盒知乎');
     assert.deepEqual(await page.locator('.site-nav a').allTextContents(), ['推荐']);
     assert.equal(await page.locator('.topbar a[href*="zhihu.com"], .composer, .creator-card').count(), 0);
     await button.click();
