@@ -47,6 +47,8 @@ test('long reads come first, then medium, then short, and each visit deals a new
 
 test('Kanshan stands in the corner; a tap opens his guide to the reading mode, which ends on the post in view', async () => {
   const page = await browser.newPage({viewport:{width:1280, height:800}});
+  // A returning reader who has taken the tour; first visits are covered in reader-guide.cjs.
+  await page.addInitScript(() => localStorage.setItem('kanshan.guide.v1', JSON.stringify({homeDismissed:true, readerDone:true})));
   try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
