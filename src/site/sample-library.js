@@ -92,7 +92,7 @@
     const get = selector => document.querySelector(selector);
     const column = sample.type === 'article';
     const meta = sample.detailMeta || {};
-    document.title = sample.title + ' - 知乎';
+    document.title = sample.title + ' - 沙盒知乎';
     document.body.classList.add(column ? 'feed-column' : 'feed-answer');
     const title = get('#question-title');
     title.textContent = sample.title;

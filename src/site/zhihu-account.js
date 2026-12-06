@@ -90,13 +90,6 @@
       button.removeAttribute('aria-haspopup');
       button.removeAttribute('aria-expanded');
     }
-    // The compose box on the home page shows the same face.
-    const small = document.querySelector('.compose-prompt .profile-dot.small');
-    if (small) {
-      if (!small.dataset.original) small.dataset.original = small.getAttribute('src') || '';
-      if (state.user?.avatar) { small.src = state.user.avatar; small.referrerPolicy = 'no-referrer'; }
-      else small.src = small.dataset.original;
-    }
   }
 
   // ---- 我的知乎书房 --------------------------------------------------------

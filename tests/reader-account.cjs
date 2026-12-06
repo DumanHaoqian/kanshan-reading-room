@@ -143,7 +143,10 @@ test('signed in: the avatar and name open 我的知乎书房 with recent collect
     await button.locator('.ks-account-face').waitFor();
     assert.equal(await button.locator('.ks-account-name').textContent(), USER.name);
     assert.equal(await button.locator('img').getAttribute('referrerpolicy'), 'no-referrer');
-    assert.equal(await page.locator('.compose-prompt .profile-dot.small').getAttribute('src'), USER.avatar, 'the compose box too');
+    // The sandbox shows only what stays inside it: no links out to zhihu.com in the top bar or a compose box.
+    assert.equal(await page.locator('.topbar .brand').innerText(), '沙盒');
+    assert.deepEqual(await page.locator('.site-nav a').allTextContents(), ['推荐']);
+    assert.equal(await page.locator('.topbar a[href*="zhihu.com"], .composer, .creator-card').count(), 0);
     await button.click();
     const panel = page.getByRole('dialog', {name:'我的知乎书房'});
     await panel.waitFor();
@@ -172,7 +175,6 @@ test('signed in: the avatar and name open 我的知乎书房 with recent collect
     await panel.waitFor({state:'hidden'});
     assert.equal(page.calls.logout, 1);
     assert.equal(await button.textContent(), '知乎登录');
-    assert.equal(await page.locator('.compose-prompt .profile-dot.small').getAttribute('src'), 'assets/zhihu-viewer.jpg');
     assert.match(await page.locator('.ks-account-toast').textContent(), /已退出/);
     assert.deepEqual(page.errors, []);
   } finally { await page.context().close(); }

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>首页 - 知乎</title>
+  <title>首页 - 沙盒知乎</title>
   <link rel="icon" type="image/webp" href="assets/kanshan/official-idle-poster.webp">
-  <link rel="stylesheet" href="src/site/page.css?v=e50fb0f3">
-  <link rel="stylesheet" href="src/site/home.css?v=1da3ed16">
+  <link rel="stylesheet" href="src/site/page.css?v=e3bfc838">
+  <link rel="stylesheet" href="src/site/home.css?v=10a52d75">
   <link rel="stylesheet" href="assets/math/math.css?v=caff9dd5">
   <link rel="stylesheet" href="src/site/zhihu-account.css?v=3749cc49">
   <script defer src="data/feed-data.js?v=38971d13"></script>
@@ -15,20 +15,17 @@
   <script defer src="src/kanshan/pet-appearance.js?v=cc1c489f"></script>
   <script defer src="src/site/home.js?v=997020f5"></script>
   <script defer src="data/reading-articles.js?v=3e664a34"></script>
-  <script defer src="src/site/zhihu-account.js?v=c332ee49"></script>
+  <script defer src="src/site/zhihu-account.js?v=cd483e31"></script>
 </head>
 <body class="home-page">
 <header class="topbar">
   <div class="top-inner">
-    <a class="brand" href="home.html" aria-label="知乎首页"><img src="assets/zhihu-logo.png" alt="知乎"></a>
+    <a class="brand" href="home.html" aria-label="沙盒知乎首页"><span class="brand-sandbox">沙盒</span><img src="assets/zhihu-logo.png" alt="知乎"></a>
     <nav class="site-nav" aria-label="知乎导航">
-      <a href="https://www.zhihu.com/follow">关注</a><a href="home.html" aria-current="page">推荐</a><a href="https://www.zhihu.com/hot">热榜</a><a href="https://www.zhihu.com/column-square">专栏</a><a href="https://www.zhihu.com/ring-feeds">圈子</a><span class="nav-rule"></span><a class="ai-sub" href="https://www.zhihu.com/project-square">AI Works<sup>Beta</sup></a><a href="https://www.zhihu.com/fiore/h5/vip-web">故事</a>
+      <a href="home.html" aria-current="page">推荐</a>
     </nav>
     <div class="top-actions">
       <form class="search" id="home-search" role="search"><input name="q" placeholder="5090 显卡" aria-label="搜索文章" type="search"><button aria-label="搜索"><i class="ic search-ic"></i></button></form>
-      <a href="https://zhida.zhihu.com/" class="zhida"><img src="assets/zhida.png" alt="直答"></a>
-      <a class="plus" href="https://www.zhihu.com/question/ask" aria-label="提问">+</a>
-      <div class="nav-account"><a href="https://www.zhihu.com/notifications"><span class="tool-icon" data-icon="bell"></span>消息</a><a href="https://www.zhihu.com/inbox"><span class="tool-icon" data-icon="message"></span>私信</a></div>
       <img class="profile-dot" src="assets/zhihu-viewer.jpg" alt="用户头像">
     </div>
   </div>
@@ -36,38 +33,10 @@
 <main class="home-grid">
   <div class="stream">
     <a class="banner" href="https://hackathon-s3.event.zhihu.com/"><img src="assets/home/hackathon-banner.webp" alt="知乎黑客松 湾区共创季"></a>
-    <section class="panel composer" aria-label="创作">
-      <div class="compose-box">
-        <a class="compose-prompt" href="https://www.zhihu.com/creator/manage/creation/pin"><img class="profile-dot small" src="assets/zhihu-viewer.jpg" alt="">分享此刻的想法…</a>
-        <div class="compose-tools">
-          <div class="compose-icons" aria-label="创作工具">
-            <a href="https://www.zhihu.com/creator/manage/creation/pin" aria-label="添加话题">#</a>
-            <a href="https://www.zhihu.com/creator/manage/creation/pin" aria-label="添加表情">☻</a>
-            <a href="https://www.zhihu.com/creator/manage/creation/pin" aria-label="添加图片"><span class="tool-icon" data-icon="image"></span></a>
-            <a href="https://www.zhihu.com/creator/manage/creation/video" aria-label="添加视频"><span class="tool-icon" data-icon="video"></span></a>
-            <a href="https://www.zhihu.com/creator/manage/creation/pin" aria-label="投票"><span class="tool-icon" data-icon="poll"></span></a>
-            <a href="https://www.zhihu.com/creator" aria-label="更多创作工具"><span class="more-dot">···</span></a>
-          </div>
-          <a class="to-circle" href="https://www.zhihu.com/ring-feeds">同步到圈子 ⇅</a>
-          <a class="post-pin" href="https://www.zhihu.com/creator/manage/creation/pin">发想法</a>
-        </div>
-      </div>
-      <nav class="compose-types" aria-label="开始创作">
-        <a href="https://www.zhihu.com/question/ask"><b>?</b>提问题</a>
-        <a href="https://www.zhihu.com/question/waiting"><b>▤</b>写回答</a>
-        <a href="https://zhuanlan.zhihu.com/write"><b>✎</b>写文章</a>
-        <a href="https://www.zhihu.com/creator/manage/creation/video"><b>▷</b>发视频</a>
-      </nav>
-    </section>
     <div class="feed-search-note" id="search-note" hidden><span></span><button type="button">返回推荐</button></div>
     <section id="recommendations" aria-label="推荐内容" class="panel"></section>
   </div>
   <aside class="home-side" aria-label="侧栏">
-    <section class="panel creator-card">
-      <div class="side-title"><a href="https://www.zhihu.com/creator"><i class="ic invite-ic"></i> 创作中心</a><a class="side-secondary" href="https://www.zhihu.com/creator">草稿箱</a></div>
-      <div class="creator-intro"><div><b>开启你的知乎创作之旅</b><small>来成为知乎创作者吧 ~</small></div><img loading="lazy" decoding="async" alt="" src="assets/home/creator-kanshan.webp"></div>
-      <a class="side-cta" href="https://www.zhihu.com/creator">＋开始创作</a>
-    </section>
     <section class="panel trending">
       <div class="side-title"><span><span class="heat">♨</span> 大家都在搜</span><button type="button" id="refresh-hot" class="side-secondary">⟳　换一换</button></div>
       <ol id="hot-terms" class="hot-list"></ol>
