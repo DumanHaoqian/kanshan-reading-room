@@ -173,6 +173,15 @@ test('an invitation uses the full article and later questions resume the saved c
     assert.ok(calls[0].article.text.includes(tail));
     assert.ok(calls[0].anchor && !calls[0].anchor.includes(tail), 'the current spread and the full article are distinct');
     assert.equal(calls[0].mode, 'invite');
+    // Running to the capsule machine or the blind box, he leaves his question behind until he is back.
+    const roam = kind => page.evaluate(kind => {
+      const pet = document.querySelector('.ks-pet');
+      if (kind) pet.dataset.roaming = kind; else delete pet.dataset.roaming;
+    }, kind);
+    await roam('errand');
+    await invite.waitFor({state:'hidden'});
+    await roam(null);
+    await invite.waitFor();
     await invite.getByRole('button', {name:'收起阅读问题'}).click();
     // His question waits in the chat, which his menu reopens.
     await page.locator('.ks-pet-button').click();
