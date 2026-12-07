@@ -851,7 +851,8 @@
   function updateFont(size, remember = true) {
     fontSize = Math.min(maxFontSize, Math.max(minFontSize, size));
     reader.style.setProperty('--ks-text-size',fontSize+'px');
-    get('.ks-font output').textContent = fontSize+' px';
+    // The unit is its own span, so a crowded phone footer can drop it from sight.
+    get('.ks-font output').replaceChildren(String(fontSize), Object.assign(document.createElement('span'), {className:'ks-font-unit', textContent:' px'}));
     get('.ks-smaller').disabled = fontSize===minFontSize;
     get('.ks-larger').disabled = fontSize===maxFontSize;
     if (remember) {

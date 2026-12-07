@@ -165,9 +165,20 @@
   .ks-reader .ks-footer:has(.ks-pet[data-large]:not([data-positioned])) > .ks-gacha { display: none; }
   .ks-reader .ks-footer:has(.ks-gacha:not([hidden])):has(.ks-pet[data-large]:not([data-positioned])) { padding-left: 7px; }
 }
-@media (max-width: 380px) {
-  .ks-reader .ks-footer:has(.ks-gacha:not([hidden])) :is(.ks-sentence-nav, .ks-font) button { width: 36px; }
+/* Where the row is still too narrow for the box (a 360px phone, or a larger
+   system font in an app's browser), blind-box-scene.js tightens the controls a
+   step at a time, measuring after each, so the box keeps its place. */
+.ks-reader .ks-footer:has(.ks-gacha:not([hidden]))[data-tight] :is(.ks-modes, .ks-font) { gap: 1px; padding: 2px; }
+.ks-reader .ks-footer:has(.ks-gacha:not([hidden]))[data-tight] .ks-sentence-nav { gap: 1px; }
+.ks-reader .ks-footer:has(.ks-gacha:not([hidden]))[data-tight] :is(.ks-sentence-nav, .ks-font) button { width: 34px; }
+.ks-reader .ks-footer:has(.ks-gacha:not([hidden]))[data-tight] .ks-font output { min-width: 26px; }
+.ks-reader .ks-footer:has(.ks-gacha:not([hidden]))[data-tight]:not([data-tight="1"]) :is(.ks-sentence-nav, .ks-font) button { width: 31px; }
+.ks-reader .ks-footer:has(.ks-gacha:not([hidden]))[data-tight]:not([data-tight="1"]) .ks-font output { min-width: 20px; }
+/* Still read out, just not drawn. */
+.ks-reader .ks-footer[data-tight]:not([data-tight="1"]) .ks-font-unit {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+.ks-reader .ks-footer:has(.ks-gacha:not([hidden]))[data-tight="3"] :is(.ks-sentence-nav, .ks-font) button { width: 28px; }
 /* Until the box has measured itself, hold its usual room (it grows with Kanshan)
    so the page counter and buttons do not shift when it appears. */
 @media (min-width: 371px) and (max-width: 700px), (min-width: 701px) and (max-height: 480px) {

@@ -286,16 +286,32 @@
       button.hidden = false;
       Object.assign(button.style, rect);
       footer.style.setProperty('--ks-corner-room', room + 'px');
-      // On a phone the box shares the bottom row with the reading controls. It
-      // stands only where they still fit beside it; otherwise it opens from the menu.
-      if (narrow.matches && !rowFits()) shown = false;
+      // On a phone the box shares the bottom row with the reading controls, which
+      // slim down until they fit beside it. Only if even the slimmest do not
+      // (a very narrow phone) does it open from the menu instead.
+      if (!narrow.matches) delete footer.dataset.tight;
+      else if (!tighten()) shown = false;
     }
     stand.visible = shown;
     button.hidden = !shown;
     footer.dataset.box = shown ? 'shown' : 'none';
     // No box: room for the machine alone, as gashapon.css leaves it.
-    if (!shown) { footer.style.setProperty('--ks-corner-room', 'calc(clamp(56px, var(--ks-book-pet-size, 76px), 114px) * 1.25)'); return; }
+    if (!shown) {
+      footer.style.setProperty('--ks-corner-room', 'calc(clamp(56px, var(--ks-book-pet-size, 76px), 114px) * 1.25)');
+      if (narrow.matches) tighten(); else delete footer.dataset.tight;
+      return;
+    }
     corner.wake(200);
+  }
+  // Slims the controls (gashapon.css, data-tight) one step at a time, from
+  // full size, until the row fits; says whether it does.
+  const TIGHTEST = 3;
+  function tighten() {
+    for (let level = 0; level <= TIGHTEST; level++) {
+      if (level) footer.dataset.tight = level; else delete footer.dataset.tight;
+      if (rowFits()) return true;
+    }
+    return false;
   }
   // The buttons beside the corner keep their width (the page slider is what
   // gives way), so they fit inside the footer's padding or they do not.
