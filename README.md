@@ -7,7 +7,6 @@
 <br>
 
 [![知乎黑客松参赛作品](https://img.shields.io/badge/%E7%9F%A5%E4%B9%8E%E9%BB%91%E5%AE%A2%E6%9D%BE-%E5%8F%82%E8%B5%9B%E4%BD%9C%E5%93%81-1772f6?style=flat-square)](https://hackathon-s3.event.zhihu.com/)
-[![Tests](https://img.shields.io/github/actions/workflow/status/DumanHaoqian/kanshan-reading-room/test.yml?branch=main&label=tests&style=flat-square)](https://github.com/DumanHaoqian/kanshan-reading-room/actions/workflows/test.yml)
 ![自动化测试 188 个](https://img.shields.io/badge/%E8%87%AA%E5%8A%A8%E5%8C%96%E6%B5%8B%E8%AF%95-188%20%E4%B8%AA-2ea44f?style=flat-square)
 ![离线长文 204 篇](https://img.shields.io/badge/%E7%A6%BB%E7%BA%BF%E9%95%BF%E6%96%87-204%20%E7%AF%87-0f766e?style=flat-square)
 ![Python 3.10+ · 仅标准库](https://img.shields.io/badge/Python-3.10%2B%20%C2%B7%20%E4%BB%85%E6%A0%87%E5%87%86%E5%BA%93-3776ab?style=flat-square)
